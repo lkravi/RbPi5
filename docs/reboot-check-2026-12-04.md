@@ -16,7 +16,7 @@ Read-only inspection of the running Pi confirmed:
 - Supplied-logo wallpaper checksum matches the repository asset.
 - Tritone video/image default application associations retained.
 
-These checks establish persistence of the installed configuration. Physical touch accuracy, menu scrolling, keyboard typing and media launching should still be checked after this boot. Process presence alone is not proof of interactive behavior.
+These checks establish persistence of the installed configuration. The operator subsequently confirmed touchscreen taps/window close, menu scrolling, onscreen keyboard typing and Event Mode checks passed on 4 December (“all good”). Separate post-boot media launching on each display remains to be recorded. Process presence alone is not proof of interactive behavior.
 
 ## Initial network failure and subsequent recovery
 
@@ -31,6 +31,6 @@ At 07:18 on 4 December, direct SSH inspection confirmed the Pi connected to **Ra
 ## Remaining release checks
 
 - Validate automatic home-network reconnection after a separately authorized reboot; investigate further if the association failure recurs.
-- Complete the post-boot physical interaction checks above.
+- Record post-boot media launching on each display; touch, menu, keyboard and Event Mode interaction checks are operator-confirmed.
 - Test HDMI unplug/replug and fallback behavior.
 - Build a fresh image from the final revision and boot-test it separately when storage is available. The installed-Pi reboot does not validate a newly built image.
