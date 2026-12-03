@@ -206,6 +206,21 @@ The stock cascading `smenu` clips on a 480×320 output. The SPI bar uses Raspber
 
 Upstream nmenu 0.15 dismisses its fullscreen window on any bubbled button release, including a scrollbar release. `patches/wfplug-imenu-scrollbar.patch` excludes GtkRange and text-entry interactions from that click-away handler, respects other reserved surfaces, and initially focuses the icon view so opening the menu does not immediately summon the keyboard. `scripts/build-touch-menu` builds upstream commit `551255856035fa43f1c6d1b92ddd07973bf18437` with this patch and atomically replaces the plugin after backing up the original. It does not restart the running panel. The official image build invokes it inside the ARM root filesystem. A package update can replace both the plugin and UI; reapply the build helper and configure-menu after such an update.
 
-Current validation: after the user authorized a panel-only restart, the patched menu was loaded and remote pointer clicks scrolled to Help/Preferences without dismissing it. Clicking Search displayed Squeekboard on SPI while leaving Search visible. Physical stylus end-of-scroll and keyboard typing confirmation are still pending. Fresh image and reboot validation remain outstanding.
+Current validation: after the user authorized a panel-only restart, the patched menu was loaded and remote pointer clicks scrolled to Help/Preferences without dismissing it. Clicking Search displayed Squeekboard on SPI while leaving Search visible. The initial restart alone did not resolve freezing; after the 30 Hz timing correction below and restarting the panel/keyboard, the user confirmed scrolling and on-screen keyboard typing both work. Fresh image and reboot validation remain outstanding.
 
 Squeekboard was installed but not running after the original runtime overlay activation. Starting `/usr/bin/sbout` enabled the keyboard in the live session. The standard `squeekboard.desktop` autostart invokes `sbtest`, which starts it when libinput detects a touchscreen. Persisting the overlay makes that device available at normal login; this still needs a reboot/login test. `config/squeekboard-output`, installed as `/usr/share/squeekboard/output`, sets `SQUEEKBOARD_PREFERRED_OUTPUT=SPI-1`. The compact bar configuration includes the `squeek` manual toggle for applications that do not request a keyboard automatically. Automatic appearance depends on application text-input support; it is not guaranteed for every app. See [Raspberry Pi’s touchscreen support description](https://www.raspberrypi.com/news/a-new-release-of-raspberry-pi-os/).
+
+### Critical ILI9486 refresh timing correction
+
+The running 6.18.65 driver advertised native SPI mode 320×480 at **0.007 Hz**. That caused menu and keyboard redraws to stall: pointer events could be accepted while the displayed content appeared unresponsive. The menu dismissal patch alone did not fix this separate problem. An [upstream ILI9486 report and proposed driver fix](https://lore.gitlab.freedesktop.org/drm-ai-reviews/20260223171247.503277-1-mail%40singulared.space/) describes the near-zero refresh metadata from DRM_SIMPLE_MODE and its effect on toolkit redraw scheduling.
+
+Live workaround, tested on this Pi without replacing the kernel:
+
+```sh
+wlr-randr --dryrun --output SPI-1 --custom-mode 320x480@30Hz
+wlr-randr --output SPI-1 --custom-mode 320x480@30Hz
+```
+
+Keep transform 90 and the calibrated touch matrix. This is scheduling metadata, not a claim of 30 full-screen frames per second over the 16 MHz SPI bus. The output readback must report the current mode at 30 Hz, even if the broken native mode remains listed as preferred. Already-running GTK clients can retain stale timing; restarting just wf-panel-pi and Squeekboard after the mode change restored immediate menu scrolling and keyboard text updates. The user subsequently confirmed both work with the stylus. No compositor restart or reboot was performed.
+
+`scripts/display-wayland` now uses `--custom-mode 320x480@30Hz` for switching and recovery, and writes `mode --custom 320x480@30Hz` into both kanshi SPI profiles. Verification rejects the near-zero native rate; the regression test covers that distinction. The image builder installs this helper, so future generated configurations retain the workaround. Fresh-image boot/login testing is still pending.

@@ -148,3 +148,11 @@ A panel plugin update requires a panel restart to take effect; installing a
 new library does not change the already-running menu. Ask before restarting
 the bars. See docs/touchscreen.md for patch reapplication after package updates
 and the distinction between live tests and pending reboot/image tests.
+
+Touchscreen appears frozen despite accepting taps?
+SPI-1 must use the custom 320x480@30Hz mode, still with transform 90. The
+driver's native 0.007 Hz metadata can freeze menu and keyboard redraws. The
+Tritone shortcuts and kanshi profiles apply 30 Hz automatically. This does
+not promise 30 physical frames per second over SPI. Existing GTK clients may
+need an authorized restart after correcting an already-running session.
+Live stylus scrolling and keyboard typing were confirmed after this fix.

@@ -139,12 +139,12 @@ def profile(mode):
     primary = 'HDMI-A-1' if mode == 'hdmi' else 'SPI-1'
     return f'''# Managed by tritone-display. Prior settings are in ~/.config/tritone/backups.
 profile tritone-dual {{
-    output SPI-1 enable mode 320x480 transform 90 scale 1 position {spi_pos}
+    output SPI-1 enable mode --custom 320x480@30Hz transform 90 scale 1 position {spi_pos}
     output HDMI-A-1 enable mode 1920x1200 transform normal scale 1 position {hdmi_pos}
     exec {SELF} panel {primary}
 }}
 profile tritone-touch-only {{
-    output SPI-1 enable mode 320x480 transform 90 scale 1 position 0,0
+    output SPI-1 enable mode --custom 320x480@30Hz transform 90 scale 1 position 0,0
     exec {SELF} panel SPI-1
 }}
 profile tritone-hdmi-only {{
@@ -172,7 +172,7 @@ def command(mode, active):
     both = 'SPI-1' in active and 'HDMI-A-1' in active
     if 'SPI-1' in active:
         pos = '1920,0' if both and mode != 'touch' else '0,0'
-        args += ['--output', 'SPI-1', '--on', '--mode', '320x480', '--transform', '90', '--scale', '1', '--pos', pos]
+        args += ['--output', 'SPI-1', '--on', '--custom-mode', '320x480@30Hz', '--transform', '90', '--scale', '1', '--pos', pos]
     if 'HDMI-A-1' in active:
         pos = '480,0' if both and mode == 'touch' else '0,0'
         args += ['--output', 'HDMI-A-1', '--on', '--mode', '1920x1200', '--transform', 'normal', '--scale', '1', '--pos', pos]
@@ -192,6 +192,9 @@ def matches(mode, active):
         x = (1920 if mode != 'touch' else 0) if name == 'SPI-1' else (480 if mode == 'touch' else 0)
         if not both:
             x = 0
+        # ILI9486's legacy native mode advertises ~0.007 Hz and freezes GTK redraws.
+        if name == 'SPI-1' and abs(m.get('refresh', 0) - 30) > 0.1:
+            return False
         if not o['enabled'] or (m.get('width'), m.get('height'), o['transform']) != expected or o['position'] != {'x': x, 'y': 0} or o['scale'] != 1:
             return False
     return any(n in active for n in ('SPI-1', 'HDMI-A-1'))
@@ -224,7 +227,7 @@ def switch(mode):
             KANSHI.unlink()
         # Recovery never disables another output. Keep the built-in screen usable.
         if 'SPI-1' in outputs():
-            run(['wlr-randr', '--output', 'SPI-1', '--on', '--mode', '320x480', '--transform', '90', '--scale', '1', '--pos', '0,0'])
+            run(['wlr-randr', '--output', 'SPI-1', '--on', '--custom-mode', '320x480@30Hz', '--transform', '90', '--scale', '1', '--pos', '0,0'])
             panel('SPI-1')
         raise
 

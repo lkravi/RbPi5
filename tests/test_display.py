@@ -86,7 +86,7 @@ class LiveProfiles(unittest.TestCase):
             kanshi = base / 'kanshi/config'
             panel = base / 'wf-panel-pi/wf-panel-pi.ini'
             active = {
-                'SPI-1': {'enabled': True, 'position': {'x': 0, 'y': 0}, 'transform': '90', 'scale': 1, 'modes': [{'width': 320, 'height': 480, 'current': True}]},
+                'SPI-1': {'enabled': True, 'position': {'x': 0, 'y': 0}, 'transform': '90', 'scale': 1, 'modes': [{'width': 320, 'height': 480, 'refresh': 30, 'current': True}]},
                 'HDMI-A-1': {'enabled': True, 'position': {'x': 480, 'y': 0}, 'transform': 'normal', 'scale': 1, 'modes': [{'width': 1920, 'height': 1200, 'current': True}]},
             }
             with patch.object(display, 'BASE', base), patch.object(display, 'STATE', state), patch.object(display, 'KANSHI', kanshi), patch.object(display, 'PANEL', panel), patch.object(display, 'outputs', return_value=active), patch.object(display, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='')), patch.object(display, 'reload_kanshi'), patch.object(display.time, 'sleep'), patch.object(display.sys, 'argv', ['tritone-display', 'start']), patch.dict(os.environ, {'WAYLAND_DISPLAY': 'wayland-test'}), patch('builtins.print'):
@@ -105,9 +105,18 @@ class LiveProfiles(unittest.TestCase):
             self.assertNotIn('--off', args)
             self.assertEqual(args.count('--on'), 2)
             self.assertIn('1920x1200', args)
-            self.assertIn('320x480', args)
+            self.assertIn('320x480@30Hz', args)
+            self.assertIn('--custom-mode', args)
+            self.assertIn('mode --custom 320x480@30Hz', display.profile(mode))
             self.assertIn('tritone-touch-only', display.profile(mode))
             self.assertIn('tritone-hdmi-only', display.profile(mode))
+
+    def test_native_near_zero_refresh_is_not_accepted_as_working(self):
+        output = {'enabled': True, 'position': {'x': 0, 'y': 0}, 'transform': '90', 'scale': 1,
+                  'modes': [{'width': 320, 'height': 480, 'refresh': 0.007, 'current': True}]}
+        self.assertFalse(display.matches('touch', {'SPI-1': output}))
+        output['modes'][0]['refresh'] = 30
+        self.assertTrue(display.matches('touch', {'SPI-1': output}))
 
     def test_single_display_origin_is_zero(self):
         for mode in ('touch', 'hdmi', 'both'):
