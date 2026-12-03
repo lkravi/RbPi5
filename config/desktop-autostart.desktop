@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone desktop shortcuts
+Exec=/usr/local/bin/tritone-desktop

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Sync Event Media
+Exec=systemctl --user start tritone-media.service
+Icon=folder-download
+Terminal=true
+Categories=AudioVideo;

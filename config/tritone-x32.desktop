@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=X32 Edit
+Exec=x32-edit
+Icon=audio-card
+Terminal=false
+Categories=AudioVideo;

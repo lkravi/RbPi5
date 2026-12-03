@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Operator Guide
+Exec=xdg-open /usr/local/share/tritone/guide.txt
+Icon=help-browser
+Terminal=false
+Categories=AudioVideo;

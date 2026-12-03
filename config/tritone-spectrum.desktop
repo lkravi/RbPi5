@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Audio Spectrum (JACK)
+Exec=x42-spectr
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;

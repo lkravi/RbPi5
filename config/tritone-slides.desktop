@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Presentation
+Exec=libreoffice --impress
+Icon=libreoffice-impress
+Terminal=false
+Categories=AudioVideo;

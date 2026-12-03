@@ -1,0 +1,7 @@
+[Unit]
+Description=Check for updated event media
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=15min
+[Install]
+WantedBy=timers.target

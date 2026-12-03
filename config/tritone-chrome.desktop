@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Google Chrome
+Exec=google-chrome-stable
+Icon=web-browser
+Terminal=false
+Categories=AudioVideo;

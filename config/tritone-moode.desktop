@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=moOde Remote
+Exec=xdg-open http://moode.local
+Icon=audio-card
+Terminal=false
+Categories=AudioVideo;

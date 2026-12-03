@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+desktop=$(xdg-user-dir DESKTOP)
+[[ -n "$desktop" && "$desktop" != "$HOME" ]]
+mkdir -p "$desktop" "$HOME/Media/Tritone/Local" "$HOME/Media/Tritone/Cloud"
+for launcher in /usr/share/applications/tritone-*.desktop; do
+  ln -sfn "$launcher" "$desktop/$(basename "$launcher")"
+done

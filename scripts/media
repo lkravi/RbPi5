@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+root="$HOME/Media/Tritone"
+mkdir -p "$root"/{Local,Cloud}
+case "${1:-open}" in
+ open) exec xdg-open "$root" ;;
+ sync)
+   source_file="$HOME/.config/tritone/cloud-source"
+   if [[ ! -s "$source_file" ]]; then
+     echo "Configure a source first. See the Tritone operator guide."
+     exit 1
+   fi
+   IFS= read -r source < "$source_file" || [[ -n "$source" ]]
+   [[ -n "$source" ]]
+   exec flock -n "$root/.sync.lock" rclone copy --transfers 2 --stats 30s --stats-one-line --stats-log-level NOTICE -- "$source" "$root/Cloud"
+   ;;
+ *) exit 2 ;;
+esac

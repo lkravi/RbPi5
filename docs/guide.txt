@@ -1,0 +1,77 @@
+TRITONE LABS | PI 5 OPERATOR GUIDE
+
+Prepare the library
+Use one folder per event, with Audio, Video, Slides and Playlists inside.
+Use relative paths in M3U playlists and keep tracks with the event folder.
+For slide decks, keep a PDF export alongside PPTX and check fonts on the Pi.
+
+Mac to Pi over the production LAN
+From the Mac repository, run:
+  scripts/send-media "/path/to/Show Media" pi@10.0.0.19
+This copies new and changed files into ~/Media/Tritone/Local on the Pi.
+Replace the address if DHCP changes it. SSH login and rsync are required.
+For automatic Mac delivery, use your cloud provider's desktop sync folder
+as the authoring folder and configure the Pi cloud timer below.
+
+Cloud to Pi
+On the Pi, logged in as the desktop user, run:
+  rclone config
+Create a remote named showdrive, choose your provider (Google Drive is one
+option), and authorize your account. Use read-only access where available.
+Set the exact remote folder name, including spaces if present:
+  mkdir -p ~/.config/tritone
+  printf '%s\n' 'showdrive:Tritone Media' > ~/.config/tritone/cloud-source
+  rclone lsf 'showdrive:Tritone Media'
+Tap Sync Event Media, or run:
+  systemctl --user start tritone-media.service
+Files go to ~/Media/Tritone/Cloud. The Local folder belongs to Mac uploads.
+Copy updates matching paths and retains destination-only files. To remove a
+retired show, delete it locally after removing or archiving the source.
+Keep rclone credentials on the device. Configure them once per new card.
+
+Automatic downloads (every 15 minutes while the user session is running)
+  systemctl --user enable --now tritone-media.timer
+  systemctl --user list-timers tritone-media.timer
+  journalctl --user -u tritone-media.service -n 40 --no-pager
+Before doors open, freeze the show folder and pause the timer:
+  systemctl --user stop tritone-media.timer
+  systemctl --user is-active tritone-media.service
+Wait for any active transfer to finish. A multi-file event can be partially
+updated if connectivity drops. Check the last run and rehearse the complete
+local playlist offline before playback. Restart the timer after the show.
+
+At the desk
+Event Media opens the local folders. Open audio, video or an M3U playlist
+in VLC. Use Ctrl+L to view the playlist. Open PPTX in Impress and press F5.
+Select the USB output in pavucontrol; test left and right on the X32.
+X32 Edit connects via the console control Ethernet port and mixer IP.
+On first connection choose Mixer -> PC to load the live console settings.
+Use HDMI for the full mixer UI. Display shortcuts reboot the Pi; save first.
+
+Measurement
+Use QjackCtl to select your USB capture interface, start JACK, open Audio
+Spectrum, then patch the desired capture input to the analyzer in Connections.
+Test this setup before using VLC: JACK may claim the same audio device.
+An output-only adapter cannot supply a measurement input. Use an input
+interface and a measurement mic for room response. Digital levels are dBFS;
+absolute room SPL requires calibration. For Open Sound Meter use the Mac
+build from https://opensoundmeter.com/en/download with the measurement input.
+
+moOde
+The moOde Remote shortcut opens http://moode.local for a separate moOde
+device on the LAN. Alternatively boot this Pi from a separate moOde card
+and control it from the Mac. Use VLC for audio on this desktop image.
+
+Quick diagnostics on the Pi
+  hostname -I
+  df -h "$HOME"
+  aplay -l
+  arecord -l
+  pavucontrol
+  cat /proc/fb
+  DISPLAY=:0 xrandr --query
+  tritone-display hdmi
+  tritone-display touch
+  tritone-media open
+  tritone-media sync
+  sudo poweroff

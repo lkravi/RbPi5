@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+test "$(dpkg --print-architecture)" = arm64
+apt-get update
+apt-get install -y --no-install-recommends ca-certificates curl rsync xdg-user-dirs vlc libreoffice-impress x42-plugins jackd2 qjackctl alsa-utils pavucontrol rclone ffmpeg xdg-utils
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+curl -fLsS --retry 3 https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb -o chrome.deb
+apt-get install -y ./chrome.deb
+curl -fLsS --retry 3 https://cdn-media.empowertribe.com/6d9911750851406fb12ce269d55cfa3e/X32-Edit_RASPI64_4.4.tar.gz -o editor.tgz
+tar -xzf editor.tgz
+editor=$(find . -type f -iname 'x32-edit' -print -quit)
+install -m755 "${editor:?X32-Edit executable missing}" /usr/local/bin/x32-edit
+ldd /usr/local/bin/x32-edit > deps.txt
+if grep 'not found' deps.txt; then exit 1; fi
+command -v x42-spectr
+apt-get clean

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Event Media
+Exec=tritone-media open
+Icon=folder
+Terminal=false
+Categories=AudioVideo;

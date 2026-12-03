@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+source_dir=${1:?Usage: scripts/send-media LOCAL_DIRECTORY [pi@hostname]}
+target=${2:-pi@10.0.0.19}
+[[ -d "$source_dir" ]]
+ssh "$target" 'mkdir -p "$HOME/Media/Tritone/Local"'
+exec rsync -rtv --exclude=.DS_Store -- "$source_dir/" "$target:Media/Tritone/Local/"
