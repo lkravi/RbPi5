@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Switch to 3.5-inch Touchscreen
+Exec=/usr/local/bin/tritone-display touch
+Icon=video-display
+Terminal=true
+Categories=Settings;

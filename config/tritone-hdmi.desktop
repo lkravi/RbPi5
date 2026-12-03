@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Switch to HDMI Monitor
+Exec=/usr/local/bin/tritone-display hdmi
+Icon=video-display
+Terminal=true
+Categories=Settings;

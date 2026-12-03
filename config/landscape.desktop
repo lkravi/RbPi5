@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone HDMI landscape
+Exec=/usr/local/bin/tritone-display landscape

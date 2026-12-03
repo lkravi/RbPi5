@@ -1,0 +1,25 @@
+name: Build Pi 5 image
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room on the disposable runner
+        run: sudo rm -rf /usr/local/lib/android/sdk
+      - name: Download pinned vendor image
+        env:
+          BASE_IMAGE_URL: ${{ secrets.BASE_IMAGE_URL }}
+        run: |
+          test -n "$BASE_IMAGE_URL"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' "$BASE_IMAGE_URL" -o "$RUNNER_TEMP/base.img"
+      - name: Build image
+        run: scripts/build "$RUNNER_TEMP/base.img"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tritone-pi5
+          path: dist/tritone-pi5.img.xz*
+          compression-level: 0
+          retention-days: 7

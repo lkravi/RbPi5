@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+base=$(realpath "${1:?Usage: scripts/build BASE.img}")
+[[ -f "$base" ]]
+expected=$(cut -d ' ' -f1 config/base.sha256)
+printf '%s  %s\n' "$expected" "$base" | sha256sum -c -
+mkdir -p dist
+work=$(mktemp -d dist/.build.XXXXXX)
+loop=
+cleanup() {
+  if mountpoint -q "$work/root"; then sudo umount "$work/root" || return 1; fi
+  if [[ -n "$loop" ]]; then sudo losetup -d "$loop" || return 1; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+cp --reflink=auto --sparse=always "$base" "$work/pi.img"
+loop=$(sudo losetup --find --show --partscan "$work/pi.img")
+sudo udevadm settle
+mkdir "$work/root"
+sudo mount "${loop}p2" "$work/root"
+test -f "$work/root/etc/debian_version"
+sudo install -m 755 scripts/display "$work/root/usr/local/bin/tritone-display"
+sudo install -d "$work/root/usr/share/applications" "$work/root/etc/xdg/autostart"
+sudo install -m 644 config/tritone-*.desktop "$work/root/usr/share/applications/"
+sudo install -m 644 config/landscape.desktop "$work/root/etc/xdg/autostart/tritone-landscape.desktop"
+sudo umount "$work/root"
+sudo losetup -d "$loop"
+loop=
+xz -T2 -3 "$work/pi.img"
+mv "$work/pi.img.xz" dist/tritone-pi5.img.xz
+(cd dist && sha256sum tritone-pi5.img.xz > tritone-pi5.img.xz.sha256)

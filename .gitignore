@@ -1,0 +1,7 @@
+dist/
+*.img
+*.xz
+*.7z
+*.zip
+.DS_Store
+.env

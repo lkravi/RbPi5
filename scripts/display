@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "${1:-}" in
+ landscape)
+   for _ in {1..10}; do
+     if xrandr --query | grep '^HDMI-1 connected' >/dev/null; then
+       exec xrandr --output HDMI-1 --mode 1920x1200 --rotate normal
+     fi
+     sleep 1
+   done
+   exit 0 ;;
+ touch|hdmi) mode=$1 ;;
+ *) echo "Usage: tritone-display touch|hdmi|landscape"; exit 2 ;;
+esac
+cfg=/boot/firmware/config.txt
+pattern='^[[:space:]]*#?[[:space:]]*dtoverlay=vc4-kms-v3d[[:space:]]*$'
+if [[ $(grep -Ec "$pattern" "$cfg") != 1 ]]; then
+  echo "Expected one vc4-kms-v3d setting in $cfg. Please inspect the file."
+  exit 1
+fi
+read -rp "Switch to $mode and reboot now? [y/N] " answer
+[[ "$answer" == [yY] ]] || exit 0
+sudo cp -n "$cfg" "$cfg.before-tritone"
+line=dtoverlay=vc4-kms-v3d
+if [[ "$mode" == touch ]]; then line="#$line"; fi
+sudo sed -Ei "s|$pattern|$line|" "$cfg"
+sudo systemctl reboot
