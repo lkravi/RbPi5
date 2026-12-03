@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=${1:-/}
+[[ $EUID == 0 ]] || { echo 'Run with sudo'; exit 1; }
+backup="$root/var/backups/tritone-x32-touch/$(date +%Y%m%d-%H%M%S)-$$"
+mkdir -p "$backup"
+chmod 700 "$backup"
+put() {
+  local source=$1 destination=$2 mode=$3
+  if [[ -e "$root/$destination" ]]; then
+    mkdir -p "$backup/previous/$(dirname "$destination")"
+    cp -a "$root/$destination" "$backup/previous/$destination"
+  else
+    printf '%s\n' "$destination" >> "$backup/created.txt"
+  fi
+  install -Dm"$mode" "$source" "$root/$destination"
+}
+put scripts/x32-touch usr/local/bin/tritone-x32-touch 755
+put config/tritone-x32-touch.desktop usr/share/applications/tritone-x32-touch.desktop 644
+put scripts/event-mode usr/local/bin/tritone-event-mode 755
+put docs/x32-touch.md usr/local/share/tritone/x32-touch.md 644
+printf 'Installed X32 Emergency Touch. Backup: %s. No reboot/session restart.\n' "$backup"

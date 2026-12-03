@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=X32 Emergency Touch
+Exec=tritone-x32-touch
+Icon=audio-card
+Terminal=false
+Categories=AudioVideo;

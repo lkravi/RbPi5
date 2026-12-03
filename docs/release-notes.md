@@ -1,4 +1,6 @@
-# Tritone OS 0.1.0-rc1
+# Tritone OS 0.1.1-rc1
+
+Adds X32 Emergency Touch: a scrollable 1280×800 nested editor desktop with large navigation controls and separate preferences. Normal HDMI X32 remains unchanged. Prototype rendering was checked on SPI; operator navigation and permanent installation verification are pending. This source revision has not yet produced a verified image.
 
 Official Raspberry Pi OS Trixie ARM64 with MHS3528 SPI DRM display support, calibrated ADS7846 touch mapping, dual display panels, 30 Hz compositor timing workaround, touch menu and onscreen keyboard support. Includes supplied-logo wallpaper and display-aware media viewers.
 

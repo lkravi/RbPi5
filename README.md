@@ -80,3 +80,7 @@ The old Bookworm path remains for recovery/reference. Put the vendor image named
 See the [five-stage project plan](docs/project-plan.md) and [operations and recovery guide](docs/operations.md). New images include Event Mode, Health Check and private settings backup tools. Existing installations can add them with `sudo scripts/install-operations /`, followed by `tritone-desktop` as the desktop user.
 
 `VERSION` names the release candidate. Builds also produce `dist/release-VERSION/` with a versioned image, SHA256SUMS, source revision, installed package manifest, pinned base reference and release notes. Verify with `sha256sum -c SHA256SUMS` (Mac: `shasum -a 256 -c SHA256SUMS`). Package/download inputs remain live; this is a traceable build, not a bit-for-bit reproducibility guarantee.
+
+## X32 on the touchscreen
+
+[X32 Emergency Touch](docs/x32-touch.md) provides a normal-sized virtual X32 desktop with arrow navigation and scrollbars on the small screen. It uses separate preferences and leaves the normal HDMI editor unchanged. This feature was added after the 0.1.0-rc1 image; a new build is required to include it in an image.

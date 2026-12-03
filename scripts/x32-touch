@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Scrollable nested X32 desktop; normal X32 settings and outputs are untouched."""
+import fcntl
+import os
+from pathlib import Path
+import secrets
+import re
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+
+os.environ['GDK_BACKEND'] = 'x11'
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('GdkX11', '3.0')
+from gi.repository import Gtk, GLib, Gdk, GdkX11
+
+WIDTH, HEIGHT = 1280, 800
+
+class Emergency(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='X32 Emergency — scroll to controls')
+        root_info = subprocess.check_output(['xwininfo', '-root'], text=True, timeout=5)
+        visual_id = int(re.search(r'Visual: (0x[0-9a-fA-F]+)', root_info).group(1), 16)
+        visual = GdkX11.X11Screen.lookup_visual(Gdk.Screen.get_default(), visual_id)
+        self.set_visual(visual)
+        self.children_owned = []
+        self.temp = tempfile.TemporaryDirectory(prefix='tritone-x32-')
+        self.pipe = None
+        self.closing = False
+        self.set_default_size(460, 260)
+        self.connect('delete-event', self.confirm_close)
+        self.connect('destroy', self.cleanup)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.add(box)
+        bar = Gtk.Box(spacing=2)
+        box.pack_start(bar, False, False, 0)
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.ALWAYS, Gtk.PolicyType.ALWAYS)
+        self.scroll.set_overlay_scrolling(False)
+        self.scroll.set_min_content_width(1)
+        self.scroll.set_min_content_height(1)
+        self.scroll.set_kinetic_scrolling(False)
+        box.pack_start(self.scroll, True, True, 0)
+        self.socket = Gtk.Socket()
+        self.socket.set_visual(visual)
+        self.socket.set_size_request(WIDTH, HEIGHT)
+        self.socket.connect('plug-removed', lambda *_: True)
+        viewport = Gtk.Viewport()
+        viewport.add(self.socket)
+        self.scroll.add(viewport)
+        for label, x, y in [('←', -280, 0), ('→', 280, 0), ('↑', 0, -160), ('↓', 0, 160), ('Home', -WIDTH, -HEIGHT)]:
+            button = Gtk.Button(label=label)
+            button.set_size_request(48, 36)
+            button.connect('clicked', lambda _, dx=x, dy=y: self.pan(dx, dy))
+            bar.pack_start(button, True, True, 0)
+        css = Gtk.CssProvider()
+        css.load_from_data(b'scrollbar slider { min-width: 24px; min-height: 24px; }')
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.show_all()
+        self.maximize()
+        GLib.idle_add(self.start)
+    def pan(self, dx, dy):
+        for adj, delta in [(self.scroll.get_hadjustment(), dx), (self.scroll.get_vadjustment(), dy)]:
+            adj.set_value(max(adj.get_lower(), min(adj.get_upper() - adj.get_page_size(), adj.get_value() + delta)))
+    def spawn(self, args, env=None, **kwargs):
+        p = subprocess.Popen(args, env=env, start_new_session=True, **kwargs)
+        self.children_owned.append(p)
+        return p
+    def fail(self, message):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.ERROR,
+                                   buttons=Gtk.ButtonsType.CLOSE, text=message)
+        dialog.run()
+        dialog.destroy()
+        self.destroy()
+    def start(self):
+        try:
+            for tool in ('Xephyr', 'openbox', 'xauth', 'x32-edit'):
+                if not shutil.which(tool):
+                    raise RuntimeError('Missing dependency: ' + tool)
+            auth = Path(self.temp.name) / 'authority'
+            auth.touch(mode=0o600)
+            self.cookie = secrets.token_hex(16)
+            self.auth = str(auth)
+            subprocess.run(['xauth', '-f', self.auth, 'add', ':99', '.', self.cookie], check=True, timeout=5)
+            read, write = os.pipe()
+            self.pipe = read
+            os.set_blocking(read, False)
+            try:
+                self.server = self.spawn(['Xephyr', '-parent', str(self.socket.get_id()), '-screen', f'{WIDTH}x{HEIGHT}x24',
+                                          '-no-host-grab', '-nolisten', 'tcp', '-auth', self.auth, '-displayfd', str(write)], pass_fds=(write,))
+            finally:
+                os.close(write)
+            self.deadline = time.monotonic() + 15
+            self.ready_data = b''
+            GLib.timeout_add(100, self.ready)
+        except Exception as error:
+            self.fail(str(error))
+        return False
+    def ready(self):
+        if self.closing:
+            return False
+        try:
+            try:
+                self.ready_data += os.read(self.pipe, 128)
+            except BlockingIOError:
+                pass
+            if b'\n' not in self.ready_data:
+                if self.server.poll() is not None or time.monotonic() > self.deadline:
+                    raise RuntimeError('Emergency display did not start. See the launcher log.')
+                return True
+            display = ':' + str(int(self.ready_data.strip()))
+            os.close(self.pipe)
+            self.pipe = None
+            subprocess.run(['xauth', '-f', self.auth, 'add', display, '.', self.cookie], check=True, timeout=5)
+            # Isolate X32 preferences; do not copy a remembered mixer connection.
+            home = Path.home() / '.local/share/tritone/x32-emergency-home'
+            home.mkdir(parents=True, exist_ok=True, mode=0o700)
+            (home / '.config').mkdir(exist_ok=True, mode=0o700)
+            env = dict(os.environ, DISPLAY=display, XAUTHORITY=self.auth, HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'))
+            env.pop('WAYLAND_DISPLAY', None)
+            config = Path(self.temp.name) / 'openbox.xml'
+            config.write_text('<openbox_config><applications><application class="*"><decor>no</decor><position force="yes"><x>0</x><y>0</y></position></application></applications></openbox_config>')
+            self.wm = self.spawn(['openbox', '--config-file', str(config)], env=env)
+            self.app = self.spawn(['x32-edit'], env=env)
+            GLib.timeout_add(500, self.monitor)
+        except Exception as error:
+            self.fail(str(error))
+        return False
+    def monitor(self):
+        if self.closing:
+            return False
+        if self.app.poll() is not None or self.server.poll() is not None:
+            self.destroy()
+            return False
+        return True
+    def confirm_close(self, *_):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, buttons=Gtk.ButtonsType.YES_NO,
+                                   text='Close emergency X32? Unsaved editor changes may be lost.')
+        answer = dialog.run()
+        dialog.destroy()
+        return answer != Gtk.ResponseType.YES
+    def cleanup(self, *_):
+        if self.closing:
+            return
+        self.closing = True
+        for p in reversed(self.children_owned):
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGTERM)
+                try:
+                    p.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.wait()
+        if self.pipe is not None:
+            os.close(self.pipe)
+        self.temp.cleanup()
+        Gtk.main_quit()
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    state = Path.home() / '.local/state/tritone'
+    state.mkdir(parents=True, exist_ok=True)
+    lock = (state / 'x32-emergency.lock').open('w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit('X32 Emergency is already open.')
+    window = Emergency()
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, lambda: window.destroy())
+    Gtk.main()

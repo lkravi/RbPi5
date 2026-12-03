@@ -29,6 +29,7 @@ class EventWindow(Gtk.Window):
             (media / folder).mkdir(parents=True, exist_ok=True)
         actions = [('Videos', ['xdg-open', str(media / 'Videos')]), ('Images', ['xdg-open', str(media / 'Images')]),
                    ('Event Media', ['tritone-media', 'open']), ('X32 Edit', ['x32-edit']),
+                   ('X32 Touch', ['tritone-x32-touch']),
                    ('Sync Media', ['systemctl', '--user', 'start', 'tritone-media.service']),
                    ('Touchscreen', ['tritone-display', 'touch']), ('HDMI Monitor', ['tritone-display', 'hdmi']),
                    ('Both Displays', ['tritone-display', 'both'])]
