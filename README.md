@@ -1,8 +1,8 @@
 # Tritone Labs Raspberry Pi 5
-Build a flashable Raspberry Pi OS Bookworm ARM64 image for the MHS3528 3.5-inch SPI display and an HDMI0 monitor. The starting point is the original vendor image used at Tritone Labs. The filename and local SHA-256 fingerprint are in config/base.sha256. Keep the extracted .img separately.
+Build a flashable Raspberry Pi OS Bookworm ARM64 image for the MHS3528 3.5-inch SPI display and an HDMI0 monitor. The starting point is the original vendor image used at Tritone Labs. The filename and local SHA-256 fingerprint are in config/base.sha256.
 
 ## Local base image
-The Mac path is recorded relative to your home directory in config/base-image.home-relative. To print it on your Mac, run `printf '%s/%s\n' "$HOME" "$(cat config/base-image.home-relative)"`. On Linux, scripts/build uses the same home-relative location by default or accepts an explicit image path. Hosted Actions runners still need BASE_IMAGE_URL.
+Place the extracted vendor image at the repository root using the filename in `config/base.sha256`. Git ignores `*.img`. On Linux, run `scripts/build` to use that file. Hosted Actions runners still need BASE_IMAGE_URL.
 
 ## Build
 On an Ubuntu Linux machine with sudo, util-linux, udev, coreutils and xz-utils, run scripts/build "/path/to/vendor.img" from this checkout. Allow about 20 GB of free space beyond the base image. The builder checks the fingerprint, modifies a copy of partition 2, and writes dist/tritone-pi5.img.xz and its checksum.

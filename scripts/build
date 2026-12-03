@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-default_base="$HOME/$(cat config/base-image.home-relative)"
+default_base="$(cut -d ' ' -f3- config/base.sha256)"
 base=$(realpath "${1:-$default_base}")
 [[ -f "$base" ]]
 expected=$(cut -d ' ' -f1 config/base.sha256)
