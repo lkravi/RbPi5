@@ -6,6 +6,12 @@ The touchscreen shows a scrollable portion of a 1280×800 virtual X desktop at n
 
 X32 runs inside a Xephyr nested X server embedded in a GTK3 X11 window (via XWayland on the existing Wayland desktop). The socket must use the X server root visual, not GTK's default visual, to avoid Xephyr BadMatch errors. TCP access to the nested X server is disabled and a private Xauthority cookie protects local access. The display number is allocated by the X server, not hard-coded. Openbox manages dialogs within the nested desktop. No real output mode, touch matrix or audio routing is changed.
 
+## Native zoom
+
+X32 4.4 provides **Resize → Fit current → Window Height** and **Window Width**. These scale the editor itself; the outer arrow bar and scrollbars retain their size. During live testing, reducing the nested editor window height to 500 pixels and selecting Window Height produced approximately 70% scale, showing more channels at once. This was applied only to the isolated emergency instance; the normal editor was unchanged.
+
+The live zoom was visually verified on SPI. It is not yet a persistent wrapper zoom preset: persistence after closing/reopening and stylus usability at the smaller scale remain to be checked. No coordinate-based automatic clicking of mixer UI is shipped in the launcher.
+
 ## Separate settings and connection
 
 Emergency X32 uses `~/.local/share/tritone/x32-emergency-home/` as its home/config directory. It starts with separate preferences and does not copy the regular editor's remembered mixer connection, scenes or settings. Later emergency-session settings may be remembered there. Normal X32 remains independent. Only one emergency instance is allowed per user.
