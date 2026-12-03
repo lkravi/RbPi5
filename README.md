@@ -14,7 +14,7 @@ Allow about 25 GB of free space beyond the base image. The output is `dist/trito
 
 The builder modifies a copy of the base. It installs the AV software, mounts **both root and boot partitions**, persists the DRM overlay and touch matrix, installs live display shortcuts and enables user-session setup through desktop autostart. There is no flashing step in the builder.
 
-The installed Pi has now been rebooted: display configuration, branding and media defaults persisted, but home Wi-Fi reconnection needs further diagnosis. See the [4 December reboot check](docs/reboot-check-2026-12-04.md) for confirmed results and remaining validation.
+The installed Pi has now been rebooted: display configuration, branding and media defaults persisted. Home Wi-Fi subsequently reconnected successfully; automatic reconnection after another reboot remains unverified. See the [4 December reboot check](docs/reboot-check-2026-12-04.md) for confirmed results and remaining validation.
 
 ## Will the fixes survive reinstalling?
 
