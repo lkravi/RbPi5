@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+vm=tritone-builder
+[[ "$(uname -sm)" == "Darwin arm64" ]]
+if ! limactl list --format '{{.Name}}' | grep -Fx "$vm" >/dev/null; then
+  limactl start --name="$vm" --tty=false template://ubuntu
+else
+  limactl start "$vm"
+fi
+limactl shell "$vm" -- bash -se -- "$repo" <<'LINUX'
+set -eu
+src=$1
+mkdir -p ~/tritone-build
+cd ~/tritone-build
+sudo apt-get update
+sudo apt-get install -y systemd-container cloud-guest-utils parted e2fsprogs curl xz-utils rsync
+rsync -a --delete --exclude=.git --exclude=dist --exclude='*.img' "$src/" ./
+scripts/build-official
+LINUX
+mkdir -p dist
+for file in tritone-pi5-official.img.xz tritone-pi5-official.img.xz.sha256; do
+  limactl shell "$vm" -- bash -c "cat ~/tritone-build/dist/$file" > "dist/$file.partial"
+  mv "dist/$file.partial" "dist/$file"
+done
+(cd dist && shasum -a 256 -c tritone-pi5-official.img.xz.sha256)

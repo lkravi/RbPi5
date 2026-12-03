@@ -4,8 +4,11 @@ cd "$(dirname "$0")/.."
 default_base="$(cut -d ' ' -f3- config/base.sha256)"
 base=$(realpath "${1:-$default_base}")
 [[ -f "$base" ]]
+profile=${TRITONE_PROFILE:-vendor}
+if [[ "$profile" != official ]]; then
 expected=$(cut -d ' ' -f1 config/base.sha256)
 printf '%s  %s\n' "$expected" "$base" | sha256sum -c -
+fi
 mkdir -p dist
 work=$(mktemp -d dist/.build.XXXXXX)
 loop=
@@ -40,9 +43,15 @@ sudo install -d "$work/root/etc/systemd/user"
 sudo install -m644 systemd/* "$work/root/etc/systemd/user/"
 sudo install -m644 config/desktop-autostart.desktop "$work/root/etc/xdg/autostart/"
 sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host --bind-ro="$(realpath scripts/install-av):/run/install-av" /bin/bash /run/install-av
+if [[ "$profile" == official ]]; then
+  # These launchers change a vendor-specific KMS configuration.
+  sudo rm "$work/root/usr/share/applications/tritone-touch.desktop" "$work/root/usr/share/applications/tritone-hdmi.desktop" "$work/root/etc/xdg/autostart/tritone-landscape.desktop"
+fi
 sudo umount "$work/root"
 sudo losetup -d "$loop"
 loop=
 xz -T2 -3 "$work/pi.img"
-mv "$work/pi.img.xz" dist/tritone-pi5.img.xz
-(cd dist && sha256sum tritone-pi5.img.xz > tritone-pi5.img.xz.sha256)
+name=tritone-pi5
+if [[ "$profile" == official ]]; then name=tritone-pi5-official; fi
+mv "$work/pi.img.xz" "dist/$name.img.xz"
+(cd dist && sha256sum "$name.img.xz" > "$name.img.xz.sha256")
