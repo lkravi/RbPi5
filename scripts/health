@@ -26,7 +26,7 @@ def touch_mapping():
                 tree = ET.parse(path)
                 calibrated = any(e.tag.split('}')[-1] == 'device' and e.get('category') == 'ADS7846 Touchscreen' and any(c.tag.split('}')[-1] == 'calibrationMatrix' for c in e) for e in tree.iter())
                 for element in tree.iter():
-                    if element.tag.split('}')[-1] == 'touch':
+                    if element.tag.split('}')[-1] == 'touch' and element.get('deviceName') == 'ADS7846 Touchscreen':
                         reports.append({'scope': 'user' if path.is_relative_to(Path.home()) else 'system',
                                         'device': element.get('deviceName'), 'output': element.get('mapToOutput'),
                                         'calibration_present': calibrated})

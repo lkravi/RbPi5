@@ -13,4 +13,5 @@ Acceptance gates: automated tests, live non-disruptive checks, physical operator
 - Implemented: Event Mode, Health Check, recovery tools, image integration, versioned release metadata and package manifest, release notes and operator procedures.
 - Automated: 19 tests pass, including recovery roundtrip/pre-restore backup and archive path/link rejection; Python compilation and shell syntax checks pass.
 - Live: staged health script ran successfully on the Pi; Raigala connected, HDMI 1920×1200, SPI 320×480 at 30 Hz/transform 90, no undervoltage flags. Event Mode preview was inspected on SPI and adjusted to maximize with a persistent scrollbar.
-- Pending: operator sudo authentication for installation, GitHub CLI reauthentication for Actions build, physical acceptance answers, approved reboot/cable tests and fresh-image boot on spare storage. No image build or live installation is claimed complete yet.
+- Live installation verified on 4 December: operations executables and desktop shortcuts installed; Health Check succeeds and a private settings archive was created. GitHub authentication restored and the release-candidate workflow dispatched.
+- Pending: completed image artifact, physical acceptance answers, approved reboot/cable tests and fresh-image boot on spare storage. No image build is claimed complete yet.
