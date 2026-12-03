@@ -16,7 +16,7 @@ The builder modifies a copy of the base. It installs the AV software, mounts **b
 
 ## Will the fixes survive reinstalling?
 
-**Yes, when reinstalling a newly built official image from this revision or later.** Boot configuration, calibration, output profiles, panel handling and launchers are now generated from tracked repository files. They are not dependent on a one-off SSH command or a file in `/tmp`.
+**Yes, when reinstalling a newly built official image from this revision or later.** Boot configuration, calibration, output profiles, panel handling, branding and launchers are now generated from tracked repository files. They are not dependent on a one-off SSH command or a file in `/tmp`.
 
 An old image already in `dist/`, an old Actions artifact, or an unmodified Raspberry Pi OS image does not acquire these changes automatically. Build a fresh image and check its checksum before using it. On first desktop login, the image creates the user's profiles and executable shortcuts; the default is touchscreen mode. Selecting another mode saves that user's preference.
 
@@ -27,14 +27,19 @@ Reflashing still erases the card's local media, rclone credentials, network/acco
 Copy or clone this checkout onto the Pi, then run:
 
 ```sh
+sudo scripts/build-touch-menu
 sudo scripts/install-display /
 tritone-desktop
 tritone-display both
 ```
 
-Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest, grim and wlrctl. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
+Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wfplug-imenu, Squeekboard, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest, grim and wlrctl. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
 
 Existing user labwc settings can override the installed global matrix. Reconcile previous user calibration as described in the [touchscreen engineering guide](docs/touchscreen.md); do not stack matrices.
+
+## Desktop branding
+
+Fresh builds include a black wallpaper with the centered Tritone Labs logo. The editable artwork, installation, replacement and rollback instructions are in the [branding guide](docs/branding.md). Existing user wallpaper choices are preserved unless branding is explicitly applied with `tritone-branding --user`. The original logo is tracked at `images/tritone-labs-alfa.png`, with a reproducible renderer and pre-rendered assets.
 
 ## Display shortcuts
 

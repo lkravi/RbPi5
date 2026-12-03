@@ -14,7 +14,7 @@ for launcher in /usr/share/applications/tritone-*.desktop; do
     mkdir -p "$backup"
     cp -P "$target" "$backup/"
   fi
-  # User-owned executable launchers avoid PCManFM's Execute File dialog.
+  # Keep user-owned launcher copies; PCManFM may still ask before execution.
   install -m755 "$launcher" "$target.new"
   mv -f "$target.new" "$target"
 done

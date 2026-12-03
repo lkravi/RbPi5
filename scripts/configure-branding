@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Set PCManFM wallpaper defaults, preserving unrelated settings and backups."""
+import argparse
+import datetime
+from pathlib import Path
+import shutil
+
+WALLPAPER = '/usr/local/share/tritone/branding/wallpaper.png'
+VALUES = {'wallpaper': WALLPAPER, 'wallpaper_mode': 'fit', 'wallpaper_common': '1',
+          'desktop_bg': '#000000', 'desktop_shadow': '#000000', 'desktop_fg': '#E8E8E8'}
+
+
+def configure(path):
+    original = path.read_text() if path.exists() else '[*]\n'
+    lines = original.splitlines()
+    result, seen, active, found = [], set(), False, False
+    for line in lines:
+        if line.startswith('['):
+            if active:
+                result.extend(f'{key}={value}' for key, value in VALUES.items() if key not in seen)
+            active = line.strip() == '[*]'
+            found |= active
+        key = line.split('=', 1)[0].strip()
+        if active and key in VALUES:
+            if key not in seen:
+                result.append(f'{key}={VALUES[key]}')
+                seen.add(key)
+        else:
+            result.append(line)
+    if not found:
+        result.append('[*]')
+    if active or not found:
+        result.extend(f'{key}={value}' for key, value in VALUES.items() if key not in seen)
+    updated = '\n'.join(result) + '\n'
+    if updated == original:
+        return
+    if path.exists():
+        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+        shutil.copy2(path, path.with_name(path.name + '.before-tritone-branding-' + stamp))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(updated)
+    print(f'Configured wallpaper: {path}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', default='/', help='Mounted image root or live root')
+    parser.add_argument('--user', action='store_true', help='Apply to the current user instead of system defaults')
+    args = parser.parse_args()
+    if args.user:
+        folder = Path.home() / '.config/pcmanfm/default'
+        paths = sorted(folder.glob('desktop-items-*.conf')) or [folder / 'desktop-items-0.conf']
+    else:
+        folder = Path(args.root) / 'etc/xdg/pcmanfm/default'
+        paths = sorted(set(folder.glob('desktop-items-*.conf')) | {folder / 'desktop-items-0.conf', folder / 'desktop-items-1.conf'})
+    for path in paths:
+        configure(path)

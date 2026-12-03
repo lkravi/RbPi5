@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Embed the supplied, unchanged logo in a black SVG wallpaper and render PNG."""
+import base64
+from pathlib import Path
+import subprocess
+
+root = Path(__file__).resolve().parent.parent
+source = root / 'images/tritone-labs-alfa.png'
+asset = root / 'assets/branding/wallpaper.svg'
+encoded = base64.b64encode(source.read_bytes()).decode('ascii')
+# Source is 2000x2000 with its visible logo centered around (1000,1030).
+# Keep its complete square canvas; position the visible artwork at wallpaper center.
+asset.parent.mkdir(parents=True, exist_ok=True)
+asset.write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="2400" height="1600" viewBox="0 0 2400 1600" role="img" aria-labelledby="title desc">
+  <title id="title">Tritone Labs desktop wallpaper</title>
+  <desc id="desc">The supplied Tritone Labs Audio Video Production logo centered on black.</desc>
+  <rect width="2400" height="1600" fill="#000000"/>
+  <image x="400" y="-24" width="1600" height="1600" preserveAspectRatio="xMidYMid meet"
+         xlink:href="data:image/png;base64,{encoded}"/>
+</svg>
+''')
+subprocess.run(['rsvg-convert', str(asset), '-o', str(asset.with_suffix('.png'))], check=True)
+print('Rendered wallpaper from images/tritone-labs-alfa.png (source unchanged).')

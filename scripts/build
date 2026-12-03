@@ -44,6 +44,7 @@ sudo install -d "$work/root/usr/share/applications" "$work/root/etc/xdg/autostar
 sudo install -m 644 config/tritone-*.desktop "$work/root/usr/share/applications/"
 sudo install -m 644 config/landscape.desktop "$work/root/etc/xdg/autostart/tritone-landscape.desktop"
 sudo install -m755 scripts/media "$work/root/usr/local/bin/tritone-media"
+sudo scripts/install-branding "$(realpath "$work/root")"
 sudo install -m755 scripts/desktop "$work/root/usr/local/bin/tritone-desktop"
 sudo install -Dm644 docs/guide.txt "$work/root/usr/local/share/tritone/guide.txt"
 sudo install -d "$work/root/etc/systemd/user"
