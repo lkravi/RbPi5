@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone Image Viewer
+Comment=Open images fitted to the screen used to launch them
+Exec=imv-x11 -W 320 -H 180 -s full %F
+Icon=image-x-generic
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/svg+xml;

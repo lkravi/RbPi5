@@ -52,7 +52,7 @@ sudo install -m644 systemd/* "$work/root/etc/systemd/user/"
 sudo install -m644 config/desktop-autostart.desktop "$work/root/etc/xdg/autostart/"
 sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host --bind-ro="$(realpath scripts/install-av):/run/install-av" /bin/bash /run/install-av
 if [[ "$profile" == official ]]; then
-  sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host /bin/bash -c 'apt-get update && apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 wfplug-imenu squeekboard wlr-randr kanshi libinput-tools evtest grim wlrctl && apt-get clean'
+  sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host /bin/bash -c 'apt-get update && apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 wfplug-imenu squeekboard imv wlr-randr kanshi libinput-tools evtest grim wlrctl && apt-get clean'
   sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host --bind-ro="$PWD:/run/tritone-source" /bin/bash /run/tritone-source/scripts/build-touch-menu
   # config.txt lives on partition 1, not in the root partition's mountpoint.
   sudo mount "${loop}p1" "$work/root/boot/firmware"

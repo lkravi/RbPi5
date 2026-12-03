@@ -33,9 +33,13 @@ tritone-desktop
 tritone-display both
 ```
 
-Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wfplug-imenu, Squeekboard, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest, grim and wlrctl. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
+Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wfplug-imenu, Squeekboard, imv, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest, grim and wlrctl. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
 
 Existing user labwc settings can override the installed global matrix. Reconcile previous user calibration as described in the [touchscreen engineering guide](docs/touchscreen.md); do not stack matrices.
+
+## Media sizing
+
+Video and image file launches open fitted to the screen under the mouse or stylus: compact on SPI and large on HDMI, with the close button accessible. See [media window behavior and setup](docs/media-windows.md). Existing media-sync and audio tools remain unchanged.
 
 ## Desktop branding
 

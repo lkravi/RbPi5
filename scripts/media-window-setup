@@ -1,0 +1,14 @@
+#!/bin/bash
+# Set initial associations once; preserve later user choices unless --force is used.
+set -euo pipefail
+config_dir=${XDG_CONFIG_HOME:-$HOME/.config}
+state="$config_dir/tritone/media-window-defaults-v1"
+[[ ${1:-} == --force || ! -e "$state" ]] || exit 0
+backup="$config_dir/tritone/backups/media-defaults-$(date +%Y%m%d-%H%M%S)-$$"
+mkdir -p "$backup"
+for file in "$config_dir/mimeapps.list" "$HOME/.local/share/applications/mimeapps.list"; do
+  if [[ -f "$file" ]]; then cp -a "$file" "$backup/$(echo "$file" | tr / _)"; fi
+done
+xdg-mime default com.tritonelabs.Video.desktop video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/mp2t
+xdg-mime default com.tritonelabs.Image.desktop image/png image/jpeg image/webp image/gif image/bmp image/tiff image/svg+xml
+printf 'Screen-fitted media defaults installed\n' > "$state"

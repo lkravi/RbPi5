@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone Video Player
+Comment=Open video fitted to the screen used to launch it
+Exec=vlc --no-one-instance --no-one-instance-when-started-from-file --no-qt-video-autoresize --embedded-video %U
+Icon=vlc
+Terminal=false
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/mp2t;

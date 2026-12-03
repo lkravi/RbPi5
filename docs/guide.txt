@@ -166,3 +166,14 @@ The configuration helper backs up changes beside the original PCManFM files.
 Choose another wallpaper in Desktop Preferences at any time; login does not
 force the branded wallpaper back. Artwork and replacement instructions are
 tracked in assets/branding/ and docs/branding.md in the repository.
+
+Screen-sized video and image windows
+Open the file from the screen where you want to view it and keep the mouse or
+stylus there until it opens. Video uses a new VLC window, maximized to that
+screen with playback controls visible. Images use a fitted viewer with a
+window close button; q closes it and f toggles fullscreen. Media proportions
+are preserved. Local/Videos and other subfolders work the same way.
+To restore these default applications later:
+  tritone-media-window-setup --force
+These defaults are set once per user; later personal choices are respected.
+See docs/media-windows.md for setup, backups, and implementation details.

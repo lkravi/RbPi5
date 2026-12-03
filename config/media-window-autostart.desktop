@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone media file defaults
+Exec=/usr/local/bin/tritone-media-window-setup
+NoDisplay=true

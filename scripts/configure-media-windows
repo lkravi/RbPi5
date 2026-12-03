@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Add media-only cursor placement/maximize rules without altering touch settings."""
+import argparse
+import datetime
+from pathlib import Path
+import shutil
+import xml.etree.ElementTree as ET
+
+
+def configure(path):
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    tree = ET.parse(path, parser=parser)
+    root = tree.getroot()
+    namespace = root.tag.split('}')[0] + '}' if root.tag.startswith('{') else ''
+    if namespace:
+        ET.register_namespace('', namespace[1:-1])
+    tag = lambda name: namespace + name
+    rules = root.find(tag('windowRules'))
+    if rules is None:
+        rules = ET.SubElement(root, tag('windowRules'))
+    changed = False
+    for app in ('vlc', 'imv'):
+        desired = [('UnMaximize', {}), ('ResizeTo', {'width': '320', 'height': '180'}), ('AutoPlace', {'policy': 'cursor'}), ('Maximize', {})]
+        attrs = {'identifier': app, 'serverDecoration': 'yes'}
+        if app == 'vlc':
+            attrs['type'] = 'normal'
+            attrs['title'] = '*VLC media player*'
+        else:
+            attrs['ignoreConfigureRequest'] = 'yes'
+        existing = [r for r in rules.findall(tag('windowRule')) if r.get('identifier') == app]
+        if any(r.attrib == attrs and [(a.get('name'), {k:v for k,v in a.attrib.items() if k != 'name'}) for a in r.findall(tag('action'))] == desired for r in existing):
+            continue
+        # Replace our initial two-action version, preserving unrelated rules.
+        for rule in existing:
+            actions = [(a.get('name'), {k:v for k,v in a.attrib.items() if k != 'name'}) for a in rule.findall(tag('action'))]
+            if actions in ([('AutoPlace', {'policy': 'cursor'}), ('Maximize', {})], desired) and set(rule.attrib) <= {'identifier', 'type', 'serverDecoration', 'ignoreConfigureRequest', 'title'}:
+                rules.remove(rule)
+        rule = ET.SubElement(rules, tag('windowRule'), **attrs)
+        for action, attrs in desired:
+            ET.SubElement(rule, tag('action'), name=action, **attrs)
+        changed = True
+    if changed:
+        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+        shutil.copy2(path, path.with_name(path.name + '.before-media-windows-' + stamp))
+        ET.indent(tree, space='  ')
+        tree.write(path, encoding='UTF-8', xml_declaration=True)
+        print(f'Configured media window placement: {path}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('config', type=Path)
+    args = parser.parse_args()
+    configure(args.config)

@@ -18,10 +18,17 @@ put() {
 # Validate and back up the configuration before installing the launchers.
 python3 scripts/configure-touch "$root"
 python3 scripts/configure-menu "$root"
+python3 scripts/configure-media-windows "$root/etc/xdg/labwc/rc.xml"
+put scripts/media-window-setup usr/local/bin/tritone-media-window-setup 755
+put config/media-window-autostart.desktop etc/xdg/autostart/tritone-media-windows.desktop 644
+for kind in Video Image; do
+  put "config/com.tritonelabs.$kind.desktop" "usr/share/applications/com.tritonelabs.$kind.desktop" 644
+done
 put config/squeekboard-output usr/share/squeekboard/output 644
 put scripts/display-wayland usr/local/bin/tritone-display 755
 put scripts/desktop usr/local/bin/tritone-desktop 755
 put docs/guide.txt usr/local/share/tritone/guide.txt 644
+put docs/media-windows.md usr/local/share/tritone/media-windows.md 644
 put config/display-autostart.desktop etc/xdg/autostart/tritone-display.desktop 644
 for mode in touch hdmi both; do
   put "config/tritone-$mode.desktop" "usr/share/applications/tritone-$mode.desktop" 644
