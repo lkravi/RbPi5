@@ -2,6 +2,10 @@
 
 Build Raspberry Pi OS Desktop ARM64 for the Tritone AV workstation, using the **pinned official Trixie image**, not the vendor Bookworm image. The MHS3528 touchscreen works alongside the Dell HDMI monitor through DRM/KMS and labwc/Wayland. Media sync, X32 Edit, playback, presentation and measurement tools remain included.
 
+## Latest verified build
+
+**0.1.1-rc1**, including X32 Emergency Touch and persistent live zoom, built successfully from `c5de08a`. [Download the artifact](https://github.com/lkravi/RbPi5/actions/runs/47227259979) while retained by GitHub. The downloaded Mac copy is in `dist/verified-47227259979/release-0.1.1-rc1/`; all five checksums passed. Older generated images were removed at the operator’s request. Original vendor and recovery-card images were preserved. Fresh-image boot testing remains pending.
+
 ## Build the current official image
 
 - **GitHub:** run **Build official Pi 5 image** under Actions. It downloads and verifies the official base automatically; no vendor image or `BASE_IMAGE_URL` secret is needed. Download `tritone-pi5-official` and extract the artifact ZIP.

@@ -21,3 +21,5 @@ Acceptance gates: automated tests, live non-disruptive checks, physical operator
 ## 0.1.1-rc1 rebuild
 
 The operator confirmed X32 Emergency Touch works. Permanent installation and matching source checksum were verified, with saved zoom at 60%. At the operator’s request, the obsolete generated local images and 0.1.0-rc1 GitHub artifact were removed before rebuilding. The original vendor base image and verified recovery-card backup are preserved. The earlier 0.1.0-rc1 checksum above is historical; that local release folder is no longer present.
+
+Replacement build succeeded: [Actions run 47227259979](https://github.com/lkravi/RbPi5/actions/runs/47227259979), source `c5de08a476d18f49624083ad3e75fcc82107f9dc`, version `0.1.1-rc1`. Downloaded to `dist/verified-47227259979/release-0.1.1-rc1/`; all five SHA256SUMS entries verified. The manifest confirms Xvfb, x11vnc and GTK-VNC packages. Image SHA-256: `4200f9b80bb1a9cd276c2136e3d18c314da5661603911a3884ca5f11d26e9cbe`. This replaces the removed generated images; no storage was flashed. Fresh-image hardware acceptance remains pending.
