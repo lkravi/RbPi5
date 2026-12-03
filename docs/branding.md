@@ -46,4 +46,4 @@ Changed configuration files receive sibling `.before-tritone-branding-TIMESTAMP`
 
 ## Verification
 
-The initial black wallpaper and temporary text wordmark were checked live using screenshots of both outputs, with desktop icons and top bars retained. The supplied-logo replacement has been rendered and inspected locally; live replacement verification is pending SSH reconnection. No reboot or desktop restart was performed. The builder integration and configuration idempotency were checked locally; a new image build, new-user login and reboot remain untested.
+The supplied-logo wallpaper was installed on the running Pi after SSH reconnection. Its SHA-256 matched the repository PNG, and screenshots verified the centered logo on black on both HDMI and SPI, with desktop icons and top bars retained. No reboot or desktop restart was performed. The builder integration and configuration idempotency were checked locally; a new image build, new-user login and reboot remain untested.
