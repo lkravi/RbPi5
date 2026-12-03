@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Install into a live Pi or an image with root AND boot partitions mounted.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=${1:-/}
+[[ $EUID == 0 ]] || { echo 'Run with sudo'; exit 1; }
+test -f "$root/boot/firmware/config.txt"
+test -f "$root/etc/xdg/labwc/rc.xml"
+backup="$root/var/backups/tritone-display/$(date +%Y%m%d-%H%M%S)-$$"
+put() {
+  local source=$1 destination=$2 mode=$3
+  if [[ -e "$root/$destination" ]]; then
+    mkdir -p "$backup/$(dirname "$destination")"
+    cp -a "$root/$destination" "$backup/$destination"
+  fi
+  install -Dm"$mode" "$source" "$root/$destination"
+}
+# Validate and back up the configuration before installing the launchers.
+python3 scripts/configure-touch "$root"
+put scripts/display-wayland usr/local/bin/tritone-display 755
+put scripts/desktop usr/local/bin/tritone-desktop 755
+put docs/guide.txt usr/local/share/tritone/guide.txt 644
+put config/display-autostart.desktop etc/xdg/autostart/tritone-display.desktop 644
+for mode in touch hdmi both; do
+  put "config/tritone-$mode.desktop" "usr/share/applications/tritone-$mode.desktop" 644
+  sed -i 's/^Terminal=true$/Terminal=false/' "$root/usr/share/applications/tritone-$mode.desktop"
+done
+# Retire only the legacy startup entry that calls the X11 landscape command.
+legacy="$root/etc/xdg/autostart/tritone-landscape.desktop"
+if [[ -f "$legacy" ]]; then
+  mkdir -p "$backup/etc/xdg/autostart"
+  mv "$legacy" "$backup/etc/xdg/autostart/"
+fi
+echo "Installed display support. Backups: $backup. No reboot or session restart."

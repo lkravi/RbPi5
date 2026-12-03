@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Tritone labwc display profiles. Never disables an output or restarts a session."""
+import configparser
+import datetime
+import fcntl
+import io
+import json
+import os
+from pathlib import Path
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+BASE = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config'))
+STATE = BASE / 'tritone'
+KANSHI = BASE / 'kanshi/config'
+PANEL = BASE / 'wf-panel-pi/wf-panel-pi.ini'
+SELF = shlex.quote(str(Path(__file__).resolve()))
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=10, **kwargs)
+
+
+def outputs():
+    return {o['name']: o for o in json.loads(run(['wlr-randr', '--json']).stdout)}
+
+
+def backup(path):
+    if path.exists():
+        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+        dest = STATE / 'backups' / stamp / path.relative_to(BASE)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(path.read_bytes())
+
+
+def write(path, text, atomic=True):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if atomic:
+        tmp = path.with_name(path.name + '.tritone-new')
+        tmp.write_text(text)
+        tmp.replace(path)
+    else:
+        # wf-panel-pi 1.43 watches IN_MODIFY on the existing inode.
+        path.write_text(text)
+
+
+def panel(preferred):
+    with open(STATE / "panel.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        update_panel(preferred)
+
+
+def update_panel(preferred):
+    active = outputs()
+    target = next((n for n in (preferred, 'SPI-1', 'HDMI-A-1')
+                   if n in active and active[n]['enabled']), None)
+    if target is None:
+        raise RuntimeError('No enabled display; panel configuration left unchanged')
+    original = STATE / 'panel-original.ini'
+    if not original.exists():
+        backup(PANEL)
+        write(original, PANEL.read_text() if PANEL.exists() else '')
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(original)
+    if not config.has_section('panel'):
+        config.add_section('panel')
+    config['panel']['monitor'] = target
+    config['panel']['layer'] = 'top'
+    if target == 'SPI-1':
+        config['panel']['widgets_left'] = 'smenu spacing4 window-list'
+        config['panel']['widgets_right'] = 'volumepulse spacing2 clock'
+    theme = BASE / 'labwc/themerc-override'
+    original_theme = STATE / 'theme-original.txt'
+    if not original_theme.exists():
+        backup(theme)
+        write(original_theme, theme.read_text() if theme.exists() else '')
+    content = original_theme.read_text()
+    if target == 'SPI-1':
+        content += '\n# Tritone: larger stylus targets\nwindow.button.width: 36\nwindow.button.height: 36\nmenu.items.padding.y: 8\n'
+    if not theme.exists() or theme.read_text() != content:
+        backup(theme)
+        write(theme, content)
+        pids = run(['pgrep', '-u', str(os.getuid()), '-x', 'labwc']).stdout.split()
+        if len(pids) == 1:
+            os.kill(int(pids[0]), signal.SIGHUP)
+            time.sleep(1.0)
+
+    buf = io.StringIO()
+    config.write(buf, space_around_delimiters=False)
+    content = buf.getvalue()
+    if not PANEL.exists() or PANEL.read_text() != content:
+        backup(PANEL)
+        current = configparser.ConfigParser(interpolation=None)
+        current.read(PANEL)
+        if current.get('panel', 'monitor', fallback='') != target:
+            # wf-panel-pi 1.43 may leave its layer unmapped if monitor and
+            # widgets change in one reload. Move the empty bar first, then
+            # populate it so init_widgets() shows it on the new monitor.
+            moving = configparser.ConfigParser(interpolation=None)
+            moving.read_string(content)
+            moving['panel']['widgets_left'] = ''
+            moving['panel']['widgets_right'] = ''
+            stage = io.StringIO()
+            moving.write(stage, space_around_delimiters=False)
+            write(PANEL, stage.getvalue(), atomic=False)
+            time.sleep(1.0)
+        write(PANEL, content, atomic=False)
+        time.sleep(1.0)
+
+
+def profile(mode):
+    spi_pos, hdmi_pos = ('0,0', '480,0') if mode == 'touch' else ('1920,0', '0,0')
+    primary = 'HDMI-A-1' if mode == 'hdmi' else 'SPI-1'
+    return f'''# Managed by tritone-display. Prior settings are in ~/.config/tritone/backups.
+profile tritone-dual {{
+    output SPI-1 enable mode 320x480 transform 90 scale 1 position {spi_pos}
+    output HDMI-A-1 enable mode 1920x1200 transform normal scale 1 position {hdmi_pos}
+    exec {SELF} panel {primary}
+}}
+profile tritone-touch-only {{
+    output SPI-1 enable mode 320x480 transform 90 scale 1 position 0,0
+    exec {SELF} panel SPI-1
+}}
+profile tritone-hdmi-only {{
+    output HDMI-A-1 enable mode 1920x1200 transform normal scale 1 position 0,0
+    exec {SELF} panel HDMI-A-1
+}}
+'''
+
+
+def reload_kanshi():
+    result = subprocess.run(['pgrep', '-u', str(os.getuid()), '-x', 'kanshi'], text=True, capture_output=True)
+    pids = result.stdout.split()
+    if len(pids) > 1:
+        raise RuntimeError('Multiple kanshi instances; inspect before switching')
+    if pids:
+        os.kill(int(pids[0]), signal.SIGHUP)
+    else:
+        log = open(STATE / 'kanshi.log', 'a')
+        subprocess.Popen(['kanshi'], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        log.close()
+
+
+def command(mode, active):
+    args = ['wlr-randr']
+    both = 'SPI-1' in active and 'HDMI-A-1' in active
+    if 'SPI-1' in active:
+        pos = '1920,0' if both and mode != 'touch' else '0,0'
+        args += ['--output', 'SPI-1', '--on', '--mode', '320x480', '--transform', '90', '--scale', '1', '--pos', pos]
+    if 'HDMI-A-1' in active:
+        pos = '480,0' if both and mode == 'touch' else '0,0'
+        args += ['--output', 'HDMI-A-1', '--on', '--mode', '1920x1200', '--transform', 'normal', '--scale', '1', '--pos', pos]
+    if len(args) == 1:
+        raise RuntimeError('Neither SPI-1 nor HDMI-A-1 is connected')
+    return args
+
+
+def matches(mode, active):
+    both = 'SPI-1' in active and 'HDMI-A-1' in active
+    for name in ('SPI-1', 'HDMI-A-1'):
+        if name not in active:
+            continue
+        o = active[name]
+        m = next((m for m in o['modes'] if m.get('current')), {})
+        expected = (320, 480, '90') if name == 'SPI-1' else (1920, 1200, 'normal')
+        x = (1920 if mode != 'touch' else 0) if name == 'SPI-1' else (480 if mode == 'touch' else 0)
+        if not both:
+            x = 0
+        if not o['enabled'] or (m.get('width'), m.get('height'), o['transform']) != expected or o['position'] != {'x': x, 'y': 0} or o['scale'] != 1:
+            return False
+    return any(n in active for n in ('SPI-1', 'HDMI-A-1'))
+
+
+def switch(mode):
+    active = outputs()
+    args = command(mode, active)
+    run(args + ['--dryrun'])
+    previous = KANSHI.read_text() if KANSHI.exists() else None
+    backup(KANSHI)
+    try:
+        write(KANSHI, profile(mode))
+        reload_kanshi()
+        run(args)
+        for _ in range(20):
+            time.sleep(.15)
+            if matches(mode, outputs()):
+                break
+        else:
+            raise RuntimeError('Output verification failed')
+        panel('HDMI-A-1' if mode == 'hdmi' else 'SPI-1')
+        write(STATE / 'display-mode', mode + '\n')
+        print(f'{mode}: verified; touchscreen remains enabled when connected')
+    except Exception:
+        if previous is not None:
+            write(KANSHI, previous)
+            reload_kanshi()
+        elif KANSHI.exists():
+            KANSHI.unlink()
+        # Recovery never disables another output. Keep the built-in screen usable.
+        if 'SPI-1' in outputs():
+            run(['wlr-randr', '--output', 'SPI-1', '--on', '--mode', '320x480', '--transform', '90', '--scale', '1', '--pos', '0,0'])
+            panel('SPI-1')
+        raise
+
+
+def main():
+    if not os.environ.get('WAYLAND_DISPLAY'):
+        raise RuntimeError('Run this shortcut in the logged-in Wayland desktop')
+    STATE.mkdir(parents=True, exist_ok=True)
+    mode = sys.argv[1] if len(sys.argv) > 1 else ''
+    if mode == 'panel' and len(sys.argv) == 3:
+        panel(sys.argv[2])
+        return
+    if mode == 'start':
+        saved = STATE / 'display-mode'
+        mode = saved.read_text().strip() if saved.exists() else 'touch'
+    if mode not in ('touch', 'hdmi', 'both'):
+        raise RuntimeError('Usage: tritone-display touch|hdmi|both|start')
+    with open(STATE / 'display.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        switch(mode)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as error:
+        print('Tritone display: ' + str(error), file=sys.stderr)
+        sys.exit(1)

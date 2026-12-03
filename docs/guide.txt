@@ -7,7 +7,7 @@ For slide decks, keep a PDF export alongside PPTX and check fonts on the Pi.
 
 Mac to Pi over the production LAN
 From the Mac repository, run:
-  scripts/send-media "/path/to/Show Media" pi@10.0.0.19
+  scripts/send-media "/path/to/Show Media" tritone@10.0.0.19
 This copies new and changed files into ~/Media/Tritone/Local on the Pi.
 Replace the address if DHCP changes it. SSH login and rsync are required.
 For automatic Mac delivery, use your cloud provider's desktop sync folder
@@ -46,7 +46,51 @@ in VLC. Use Ctrl+L to view the playlist. Open PPTX in Impress and press F5.
 Select the USB output in pavucontrol; test left and right on the X32.
 X32 Edit connects via the console control Ethernet port and mixer IP.
 On first connection choose Mixer -> PC to load the live console settings.
-Use HDMI for the full mixer UI. Display shortcuts reboot the Pi; save first.
+Use HDMI for the full mixer UI.
+
+Displays on the official Trixie / labwc build
+3.5-inch Touchscreen puts SPI-1 at the left and its compact top bar on the
+small screen. HDMI remains available at 1920x1200 to the right.
+HDMI Monitor puts the Dell at the left with its full top bar; the touchscreen
+remains enabled to the right as a fallback.
+Both Displays keeps the Dell at the left and puts the compact control bar on
+the touchscreen to the right. Windows can be moved between displays.
+These shortcuts apply live, without logout or reboot. They remember the mode.
+If HDMI is disconnected, kanshi selects the touchscreen-only profile and moves
+the bar there. Reconnection restores the selected dual-display layout.
+The switcher never disables an output. A failed change retains the old profile
+and attempts to recover SPI-1. Do not use the old vendor KMS-toggle script on
+Trixie. Vendor-image builds still use the legacy reboot-based switcher.
+
+Use a stylus and release between taps. The MHS3528 is only 480x320 in landscape;
+full X32, browser and office dialogs may exceed this size. Use HDMI for those.
+Escape cancels an oversized launch dialog; Alt + mouse drag can move a window.
+Desktop launchers are executable local copies, not non-executable symlinks.
+Run tritone-desktop after upgrading installed launchers to refresh the copies.
+
+Touch calibration and recovery
+The DRM overlay is piscreen,drm,speed=16000000,rotate=90; vc4-kms-v3d stays on.
+Wayland SPI-1 transform is 90. ADS7846 Touchscreen maps by name to SPI-1;
+never hard-code a DRM card number or input event number.
+The libinput matrix in config/touch-matrix.txt was measured on the Tritone
+MHS3528. It includes compensation for the active output transform. A different
+panel or orientation requires calibration; do not stack a second udev matrix.
+User ~/.config/labwc/rc.xml settings override /etc/xdg/labwc/rc.xml. If old user
+calibration exists, reconcile it with the installed matrix before testing.
+Reload labwc settings with labwc --reconfigure from a desktop terminal; no
+session restart is needed. libinput list-devices uses a separate libinput
+context, so its default Calibration field does not prove labwc's active matrix.
+Verify actual application clicks at the centre and near all four edges.
+
+User config backups are under ~/.config/tritone/backups. The original full
+panel and theme are saved there alongside panel-original.ini and
+theme-original.txt in ~/.config/tritone. System installation backups are in
+/var/backups/tritone-display; config.txt and global labwc rc.xml also have
+timestamped .before-tritone-* siblings. Restore the selected backup, then
+reload the affected labwc/kanshi settings. Boot-overlay restoration needs a
+later reboot; obtain approval and save work first.
+Control Centre may rewrite the kanshi layout. The next display shortcut or
+login reapplies Tritone's saved mode; original layouts are backed up.
 
 Measurement
 Use QjackCtl to select your USB capture interface, start JACK, open Audio
@@ -69,9 +113,18 @@ Quick diagnostics on the Pi
   arecord -l
   pavucontrol
   cat /proc/fb
-  DISPLAY=:0 xrandr --query
+  wlr-randr
+  libinput list-devices
   tritone-display hdmi
   tritone-display touch
+  tritone-display both
+  tail -n 60 ~/.xsession-errors
   tritone-media open
   tritone-media sync
   sudo poweroff
+
+For SSH diagnostics set XDG_RUNTIME_DIR=/run/user/$(id -u) and WAYLAND_DISPLAY
+to the live desktop socket in that directory (usually wayland-0). Reconfigure
+labwc with LABWC_PID set to the verified desktop compositor PID. Do not launch
+a second compositor. Keep touch captures time-limited; an evtest --grab holds
+touch away from the desktop until it exits.

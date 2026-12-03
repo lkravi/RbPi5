@@ -4,5 +4,17 @@ desktop=$(xdg-user-dir DESKTOP)
 [[ -n "$desktop" && "$desktop" != "$HOME" ]]
 mkdir -p "$desktop" "$HOME/Media/Tritone/Local" "$HOME/Media/Tritone/Cloud"
 for launcher in /usr/share/applications/tritone-*.desktop; do
-  ln -sfn "$launcher" "$desktop/$(basename "$launcher")"
+  target="$desktop/$(basename "$launcher")"
+  if [[ ! -L "$target" ]] && cmp -s "$launcher" "$target"; then
+    chmod u+x "$target"
+    continue
+  fi
+  if [[ -e "$target" || -L "$target" ]]; then
+    backup="$HOME/.config/tritone/backups/desktop-$(date +%Y%m%d-%H%M%S)-$$"
+    mkdir -p "$backup"
+    cp -P "$target" "$backup/"
+  fi
+  # User-owned executable launchers avoid PCManFM's Execute File dialog.
+  install -m755 "$launcher" "$target.new"
+  mv -f "$target.new" "$target"
 done

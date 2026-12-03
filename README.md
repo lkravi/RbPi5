@@ -1,20 +1,63 @@
 # Tritone Labs Raspberry Pi 5
-Build a flashable Raspberry Pi OS Bookworm ARM64 image for the MHS3528 3.5-inch SPI display and an HDMI0 monitor. The starting point is the original vendor image used at Tritone Labs. The filename and local SHA-256 fingerprint are in config/base.sha256.
 
-## Local base image
-Place the extracted vendor image at the repository root using the filename in `config/base.sha256`. Git ignores `*.img`. On Linux, run `scripts/build` to use that file. Hosted Actions runners still need BASE_IMAGE_URL.
+Build Raspberry Pi OS Desktop ARM64 for the Tritone AV workstation, using the **pinned official Trixie image**, not the vendor Bookworm image. The MHS3528 touchscreen works alongside the Dell HDMI monitor through DRM/KMS and labwc/Wayland. Media sync, X32 Edit, playback, presentation and measurement tools remain included.
 
-## Build
-On native ARM64 Ubuntu with sudo, util-linux, udev, coreutils, xz-utils, e2fsprogs, parted, cloud-guest-utils and systemd-container, run scripts/build "/path/to/vendor.img" from this checkout. Allow about 25 GB of free space beyond the base image. The builder checks the fingerprint, modifies a copy of partition 2, and writes dist/tritone-pi5.img.xz and its checksum.
+## Build the current official image
 
-For GitHub Actions, set the repository Actions secret BASE_IMAGE_URL to an HTTPS direct download of the extracted .img, then run Build Pi 5 image from Actions. A MEGA folder page or archive will not match the pinned image. Download the artifact and extract the outer ZIP.
+- **GitHub:** run **Build official Pi 5 image** under Actions. It downloads and verifies the official base automatically; no vendor image or `BASE_IMAGE_URL` secret is needed. Download `tritone-pi5-official` and extract the artifact ZIP.
+- **Apple Silicon Mac:** install Lima, then run `scripts/build-mac`. It uses an ARM64 Ubuntu VM and copies the finished image and checksum to `dist/`.
+- **ARM64 Ubuntu:** with sudo, util-linux, udev, coreutils, xz-utils, e2fsprogs, parted, cloud-guest-utils, curl and systemd-container installed, run `scripts/build-official`.
 
-## Operate and update
-Flash the resulting .img.xz to a spare microSD using Raspberry Pi Imager's custom image option. Boot the spare offline and change the vendor pi password locally before connecting it to your network. Configure Wi-Fi and verify the small screen, HDMI and USB audio before replacing the event card.
+Running `scripts/build` without arguments also selects the official build. The vendor path requires an explicit vendor-image argument or `TRITONE_PROFILE=vendor`.
 
-Use the Settings menu entries to switch displays. Save work before confirming the reboot. HDMI mode requests 1920x1200 landscape on HDMI-1 if connected. The touchscreen mode uses the vendor SPI configuration. To recover, copy config.txt.before-tritone back to config.txt on the boot partition after the first switch.
+Allow about 25 GB of free space beyond the base image. The output is `dist/tritone-pi5-official.img.xz` with a SHA-256 checksum. The official base URL and hash are pinned in `scripts/build-official`. Package repositories, Chrome and X32 downloads are additional live build inputs; keep the checksum of each tested finished image.
 
-Edit scripts or config, update scripts/build to install new files or settings into the mounted image, commit, and run another build.
+The builder modifies a copy of the base. It installs the AV software, mounts **both root and boot partitions**, persists the DRM overlay and touch matrix, installs live display shortcuts and enables user-session setup through desktop autostart. There is no flashing step in the builder.
 
-## Event workflow
-See [the operator guide](docs/guide.txt) for offline playlists, X32 control, JACK spectrum monitoring, presentations, Mac uploads, cloud authorization, the optional sync timer and daily commands. Applications are provisioned while building the derived image. Package repositories and the stable Chrome download are live inputs, so versions may change between builds. Keep the finished image checksum with each tested release.
+## Will the fixes survive reinstalling?
+
+**Yes, when reinstalling a newly built official image from this revision or later.** Boot configuration, calibration, output profiles, panel handling and launchers are now generated from tracked repository files. They are not dependent on a one-off SSH command or a file in `/tmp`.
+
+An old image already in `dist/`, an old Actions artifact, or an unmodified Raspberry Pi OS image does not acquire these changes automatically. Build a fresh image and check its checksum before using it. On first desktop login, the image creates the user's profiles and executable shortcuts; the default is touchscreen mode. Selecting another mode saves that user's preference.
+
+Reflashing still erases the card's local media, rclone credentials, network/account settings and later user customizations. Back those up separately. The repo reproduces the software configuration, not personal data or secrets. No storage has been flashed during this repair; this Pi has no spare card, so schedule any reinstall deliberately.
+
+## Update an existing official-image Pi
+
+Copy or clone this checkout onto the Pi, then run:
+
+```sh
+sudo scripts/install-display /
+tritone-desktop
+tritone-display both
+```
+
+Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest and grim. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
+
+Existing user labwc settings can override the installed global matrix. Reconcile previous user calibration as described in the [touchscreen engineering guide](docs/touchscreen.md); do not stack matrices.
+
+## Display shortcuts
+
+All modes retain both connected outputs. The Dell stays at 1920×1200; the small screen stays upright at an effective 480×320.
+
+| Shortcut | Left display | Top bar |
+| --- | --- | --- |
+| 3.5-inch Touchscreen | SPI-1 | SPI-1, compact controls |
+| HDMI Monitor | HDMI-A-1 | HDMI-A-1, original controls |
+| Both Displays | HDMI-A-1 | SPI-1, compact controls |
+
+Switches apply live and remember the mode. Kanshi also has touchscreen-only and HDMI-only profiles. Failed changes attempt to retain a usable display. The panel uses the top layer and an ordered monitor/widget refresh for wf-panel-pi 1.43. Large browser, office and mixer dialogs still need HDMI.
+
+## Documentation and validation
+
+- [Touchscreen engineering guide](docs/touchscreen.md): official-image driver setup, calibration evidence and math, compositor behavior, panel and launcher issues, rebuild file map, diagnostics and recovery.
+- [Operator guide](docs/guide.txt): display controls, media workflow, X32, JACK, cloud sync and everyday commands.
+- `python3 -m unittest discover -s tests`: configuration, calibration, panel and rollback checks.
+
+On 3 December 2026, live testing on kernel 6.18.65+rpt-rpi-2712, labwc 0.20.2 and wf-panel-pi 1.43 verified both outputs through all three modes, visible bars on HDMI and SPI, five calibrated application clicks, and a stylus button activation and window-close action. The installed driver configuration and matrix are persisted. See the engineering guide for the measured accuracy and remaining tests.
+
+**Not yet hardware-tested:** reboot-time overlay loading, greeter behavior, HDMI cable removal/reconnection and a freshly built image. The repair did not reboot or flash the Pi. Automated checks do not replace these tests.
+
+## Legacy vendor build (not the current deployment)
+
+The old Bookworm path remains for recovery/reference. Put the vendor image named in `config/base.sha256` at the repository root and run `scripts/build "/path/to/vendor.img"` on ARM64 Linux. This produces `dist/tritone-pi5.img.xz` and uses the legacy `scripts/display` KMS-toggle/reboot behavior. Do not run that switcher on official Trixie. Git ignores base images, generated images and credentials. The GitHub workflow and Mac builder now use the official path instead.

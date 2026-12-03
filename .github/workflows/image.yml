@@ -1,4 +1,4 @@
-name: Build Pi 5 image
+name: Build official Pi 5 image
 on: workflow_dispatch
 permissions:
   contents: read
@@ -11,17 +11,16 @@ jobs:
         run: sudo rm -rf /usr/local/lib/android/sdk
       - name: Install image tools
         run: sudo apt-get update && sudo apt-get install -y systemd-container cloud-guest-utils parted
-      - name: Download pinned vendor image
-        env:
-          BASE_IMAGE_URL: ${{ secrets.BASE_IMAGE_URL }}
+      - name: Check display configuration and scripts
         run: |
-          test -n "$BASE_IMAGE_URL"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' "$BASE_IMAGE_URL" -o "$RUNNER_TEMP/base.img"
-      - name: Build image
-        run: scripts/build "$RUNNER_TEMP/base.img"
+          python3 -m unittest discover -s tests
+          bash -n scripts/build scripts/build-official scripts/install-display scripts/desktop
+      - name: Build from pinned official Raspberry Pi OS
+        run: scripts/build-official
       - uses: actions/upload-artifact@v4
         with:
-          name: tritone-pi5
-          path: dist/tritone-pi5.img.xz*
+          name: tritone-pi5-official
+          path: dist/tritone-pi5-official.img.xz*
+          if-no-files-found: error
           compression-level: 0
           retention-days: 7

@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The current deployment uses official Raspberry Pi OS. A plain build must
+# not silently select the historical vendor image still present on this Mac.
+if [[ $# == 0 && ${TRITONE_PROFILE:-official} == official ]]; then
+  exec scripts/build-official
+fi
+profile=${TRITONE_PROFILE:-vendor}
+[[ "$profile" == official || "$profile" == vendor ]] || { echo "Unknown build profile: $profile" >&2; exit 2; }
 default_base="$(cut -d ' ' -f3- config/base.sha256)"
 base=$(realpath "${1:-$default_base}")
 [[ -f "$base" ]]
-profile=${TRITONE_PROFILE:-vendor}
 if [[ "$profile" != official ]]; then
 expected=$(cut -d ' ' -f1 config/base.sha256)
 printf '%s  %s\n' "$expected" "$base" | sha256sum -c -
@@ -13,6 +19,7 @@ mkdir -p dist
 work=$(mktemp -d dist/.build.XXXXXX)
 loop=
 cleanup() {
+  if mountpoint -q "$work/root/boot/firmware"; then sudo umount "$work/root/boot/firmware" || return 1; fi
   if mountpoint -q "$work/root"; then sudo umount "$work/root" || return 1; fi
   if [[ -n "$loop" ]]; then sudo losetup -d "$loop" || return 1; fi
   rm -rf "$work"
@@ -44,8 +51,14 @@ sudo install -m644 systemd/* "$work/root/etc/systemd/user/"
 sudo install -m644 config/desktop-autostart.desktop "$work/root/etc/xdg/autostart/"
 sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host --bind-ro="$(realpath scripts/install-av):/run/install-av" /bin/bash /run/install-av
 if [[ "$profile" == official ]]; then
-  # These launchers change a vendor-specific KMS configuration.
-  sudo rm "$work/root/usr/share/applications/tritone-touch.desktop" "$work/root/usr/share/applications/tritone-hdmi.desktop" "$work/root/etc/xdg/autostart/tritone-landscape.desktop"
+  sudo systemd-nspawn -q --directory="$(realpath "$work/root")" --resolv-conf=copy-host /bin/bash -c 'apt-get update && apt-get install -y --no-install-recommends python3 python3-gi gir1.2-gtk-3.0 wlr-randr kanshi libinput-tools evtest grim && apt-get clean'
+  # config.txt lives on partition 1, not in the root partition's mountpoint.
+  sudo mount "${loop}p1" "$work/root/boot/firmware"
+  sudo scripts/install-display "$(realpath "$work/root")"
+  sudo umount "$work/root/boot/firmware"
+else
+  # The vendor/X11 backend has only the original two reboot-based modes.
+  sudo rm "$work/root/usr/share/applications/tritone-both.desktop"
 fi
 sudo umount "$work/root"
 sudo losetup -d "$loop"

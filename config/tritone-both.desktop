@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Both Displays
+Exec=/usr/local/bin/tritone-display both
+Icon=video-display
+Terminal=false
+Categories=Settings;
