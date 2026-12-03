@@ -19,6 +19,28 @@ from gi.repository import Gtk, GLib, Gdk, GdkX11
 
 WIDTH, HEIGHT = 1280, 800
 
+def seed_preferences(home):
+    """Seed isolated UI preferences on disk before launch so forced close retains zoom."""
+    folder = home / '.config/.X32-Edit'
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = folder / 'X32Edit.prefs'
+    if path.exists():
+        return
+    # UI preferences only. No mixer address, scene or connection state is copied.
+    defaults = '-guiprefs 0.700 OFF OFF OFF OFF ON OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF OFF 3 0 0 0 0 0 0 OFF'
+    lines = [defaults, '-guiprefs/windows/main OFF "0 0 820 500"']
+    banks = [('1-32', list(range(32))), ('1-16 DCA', list(range(16)) + list(range(72, 80))),
+             ('17-32 DCA', list(range(16, 32)) + list(range(72, 80))), ('Aux FX', list(range(32, 48)) + list(range(60, 64))),
+             ('Bus Mtx', list(range(48, 72))), ('All', list(range(80))),
+             ('User 1', list(range(16))), ('User 2', list(range(16, 32))), ('DCA', list(range(72, 80)))]
+    for index, (name, channels) in enumerate(banks, 1):
+        lines.append(f'-guiprefs/bank{index} {len(channels)} ON "{name}"')
+        lines.append(f'-guiprefs/bank{index}/channels ' + ' '.join(map(str, channels + [0] * (80 - len(channels)))))
+    with path.open('x') as target:
+        target.write('\n'.join(lines) + '\n')
+    path.chmod(0o600)
+
+
 class Emergency(Gtk.Window):
     def __init__(self):
         super().__init__(title='X32 Emergency — scroll to controls')
@@ -119,6 +141,7 @@ class Emergency(Gtk.Window):
             home = Path.home() / '.local/share/tritone/x32-emergency-home'
             home.mkdir(parents=True, exist_ok=True, mode=0o700)
             (home / '.config').mkdir(exist_ok=True, mode=0o700)
+            seed_preferences(home)
             env = dict(os.environ, DISPLAY=display, XAUTHORITY=self.auth, HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'))
             env.pop('WAYLAND_DISPLAY', None)
             config = Path(self.temp.name) / 'openbox.xml'

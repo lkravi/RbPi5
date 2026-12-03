@@ -10,7 +10,7 @@ X32 runs inside a Xephyr nested X server embedded in a GTK3 X11 window (via XWay
 
 X32 4.4 provides **Resize → Fit current → Window Height** and **Window Width**. These scale the editor itself; the outer arrow bar and scrollbars retain their size. During live testing, reducing the nested editor window height to 500 pixels and selecting Window Height produced approximately 70% scale, showing more channels at once. This was applied only to the isolated emergency instance; the normal editor was unchanged.
 
-The live zoom was visually verified on SPI. It is not yet a persistent wrapper zoom preset: persistence after closing/reopening and stylus usability at the smaller scale remain to be checked. No coordinate-based automatic clicking of mixer UI is shipped in the launcher.
+New emergency profiles now seed 70% scale, an 820×500 editor window and complete channel banks on disk before X32 launches. Existing emergency preferences are preserved. A close/reopen cycle on the Pi retained the preference-file checksum and the smaller rendered editor. Stylus usability at the smaller scale remains an operator check. No coordinate-based automatic clicking of mixer UI is shipped in the launcher.
 
 ## Separate settings and connection
 
