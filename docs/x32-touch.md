@@ -4,13 +4,13 @@ Use **X32 Emergency Touch** from the desktop or **X32 Touch** in Event Mode. The
 
 The touchscreen shows a scrollable portion of a 1280×800 virtual X desktop at normal pixel size. Use the persistent arrow bar or the thick horizontal/vertical scrollbars to reach controls. Home returns to the upper-left view. Dragging inside X32 can change a fader; pan using the outside navigation controls instead. This is an emergency access aid, not a redesign of the mixer interface.
 
-X32 runs inside a Xephyr nested X server embedded in a GTK3 X11 window (via XWayland on the existing Wayland desktop). The socket must use the X server root visual, not GTK's default visual, to avoid Xephyr BadMatch errors. TCP access to the nested X server is disabled and a private Xauthority cookie protects local access. The display number is allocated by the X server, not hard-coded. Openbox manages dialogs within the nested desktop. No real output mode, touch matrix or audio routing is changed.
+X32 runs in a private 1280×800 Xvfb desktop. GTK-VNC displays it through an inherited Unix socket pair to x11vnc (`-inetd -rfbport 0`); no TCP remote-desktop port is opened. Xvfb also disables TCP access and uses a private Xauthority cookie. The display number is allocated dynamically. Openbox manages dialogs inside the virtual desktop. Normal outputs, touch calibration and audio routing remain unchanged.
 
-## Native zoom
+## Live zoom buttons
 
-X32 4.4 provides **Resize → Fit current → Window Height** and **Window Width**. These scale the editor itself; the outer arrow bar and scrollbars retain their size. During live testing, reducing the nested editor window height to 500 pixels and selecting Window Height produced approximately 70% scale, showing more channels at once. This was applied only to the isolated emergency instance; the normal editor was unchanged.
+Use **−** and **+** in the toolbar to change viewer zoom by 10 percentage points, from 40% to 150%. The percentage is the viewer scale relative to the virtual desktop; X32's own UI scale is separate. The toolbar stays full-sized, and GTK-VNC translates pointer coordinates for the scaled view. Zooming does not restart X32 or send mixer commands. Scrollbars and arrow buttons reach areas outside the viewport.
 
-New emergency profiles now seed 70% scale, an 820×500 editor window and complete channel banks on disk before X32 launches. Existing emergency preferences are preserved. A close/reopen cycle on the Pi retained the preference-file checksum and the smaller rendered editor. Stylus usability at the smaller scale remains an operator check. No coordinate-based automatic clicking of mixer UI is shipped in the launcher.
+Viewer zoom is saved atomically in `~/.config/tritone/x32-zoom.json` and included in the general settings backup. New emergency editor profiles separately seed X32's native UI scale at 70%, an 820×500 editor window and complete channel banks. Existing emergency preferences are preserved.
 
 ## Separate settings and connection
 
@@ -22,10 +22,10 @@ The outer close button asks for confirmation, then closes only the emergency edi
 
 ## Installation and recovery
 
-Official image builds install `xserver-xephyr`, `x11-utils`, `xauth`, `openbox` and GTK3/Python GI, then run `scripts/install-x32-touch`. To update an existing Pi:
+Official image builds install `xvfb`, `x11vnc`, `gir1.2-gtk-vnc-2.0`, `xauth`, `openbox` and GTK3/Python GI, then run `scripts/install-x32-touch`. To update an existing Pi:
 
 ```sh
-sudo apt-get install --no-install-recommends xserver-xephyr x11-utils xauth openbox python3-gi gir1.2-gtk-3.0
+sudo apt-get install --no-install-recommends xvfb x11vnc gir1.2-gtk-vnc-2.0 xauth openbox python3-gi gir1.2-gtk-3.0
 sudo scripts/install-x32-touch /
 tritone-desktop
 ```
@@ -36,6 +36,6 @@ The already-built **0.1.0-rc1 image does not include this later feature**. Rebui
 
 ## Verification
 
-Prototype rendered on the actual 480×320 SPI display with normal X32 still running independently. Visual inspection confirmed the embedded mixer, arrow controls and both thick scrollbars. Operator navigation test is pending. No connected-console changes, fresh-image boot or emergency-mode reboot tests have been performed.
+Live prototype on the actual 480×320 SPI display: − reduced zoom from 100% to 80%, + increased it to 90%, preferences were written, and the same X32 PID remained running. No X/VNC TCP listeners appeared. Closing and reopening restored the saved 90% setting and rendered the editor. Operator stylus accuracy at changed zoom still requires verification. Connected-console operation and a freshly built image are not tested. Earlier prototype used Xephyr; the scalable version replaces it with Xvfb and GTK-VNC.
 
-References: [Xephyr embedding](https://xorg.freedesktop.org/releases/X11R7.5/doc/man/man1/Xephyr.1.html), [GTK3 X11 embedding](https://docs.gtk.org/gtk3/class.Socket.html).
+References: [GTK-VNC project](https://wiki.gnome.org/Projects/gtk%282d%29vnc), [x11vnc transport documentation](https://github.com/LibVNC/x11vnc/blob/master/x11vnc.1).

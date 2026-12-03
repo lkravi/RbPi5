@@ -9,7 +9,7 @@ import tarfile
 
 ROOTS = ('.config/labwc', '.config/kanshi', '.config/wf-panel-pi', '.config/pcmanfm',
          '.config/vlc', '.config/imv', '.config/mimeapps.list', 'Media/Tritone/Playlists')
-TRITONE_FILES = ('.config/tritone/display-mode', '.config/tritone/media-window-defaults-v1')
+TRITONE_FILES = ('.config/tritone/x32-zoom.json', '.config/tritone/display-mode', '.config/tritone/media-window-defaults-v1')
 
 
 def allowed(name):

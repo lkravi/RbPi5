@@ -16,6 +16,7 @@ put() {
   fi
   install -Dm"$mode" "$source" "$root/$destination"
 }
+put scripts/recovery usr/local/bin/tritone-recovery 755
 put scripts/x32-touch usr/local/bin/tritone-x32-touch 755
 put config/tritone-x32-touch.desktop usr/share/applications/tritone-x32-touch.desktop 644
 put scripts/event-mode usr/local/bin/tritone-event-mode 755

@@ -4,6 +4,8 @@ import fcntl
 import os
 from pathlib import Path
 import secrets
+import socket
+import json
 import re
 import shutil
 import signal
@@ -11,11 +13,10 @@ import subprocess
 import tempfile
 import time
 
-os.environ['GDK_BACKEND'] = 'x11'
 import gi
 gi.require_version('Gtk', '3.0')
-gi.require_version('GdkX11', '3.0')
-from gi.repository import Gtk, GLib, Gdk, GdkX11
+gi.require_version('GtkVnc', '2.0')
+from gi.repository import Gtk, GLib, Gdk, GtkVnc
 
 WIDTH, HEIGHT = 1280, 800
 
@@ -41,13 +42,25 @@ def seed_preferences(home):
     path.chmod(0o600)
 
 
+def read_zoom(path):
+    try:
+        return max(40, min(150, int(json.loads(path.read_text())['percent'])))
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):
+        return 100
+
+
+def save_zoom(path, percent):
+    percent = max(40, min(150, int(percent)))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
+    temp.write_text(json.dumps({'percent': percent}) + '\n')
+    temp.replace(path)
+    return percent
+
+
 class Emergency(Gtk.Window):
     def __init__(self):
         super().__init__(title='X32 Emergency — scroll to controls')
-        root_info = subprocess.check_output(['xwininfo', '-root'], text=True, timeout=5)
-        visual_id = int(re.search(r'Visual: (0x[0-9a-fA-F]+)', root_info).group(1), 16)
-        visual = GdkX11.X11Screen.lookup_visual(Gdk.Screen.get_default(), visual_id)
-        self.set_visual(visual)
         self.children_owned = []
         self.temp = tempfile.TemporaryDirectory(prefix='tritone-x32-')
         self.pipe = None
@@ -66,16 +79,28 @@ class Emergency(Gtk.Window):
         self.scroll.set_min_content_height(1)
         self.scroll.set_kinetic_scrolling(False)
         box.pack_start(self.scroll, True, True, 0)
-        self.socket = Gtk.Socket()
-        self.socket.set_visual(visual)
-        self.socket.set_size_request(WIDTH, HEIGHT)
-        self.socket.connect('plug-removed', lambda *_: True)
-        viewport = Gtk.Viewport()
-        viewport.add(self.socket)
-        self.scroll.add(viewport)
+        self.viewer = GtkVnc.Display()
+        self.viewer.set_scaling(True)
+        self.viewer.set_force_size(False)
+        self.viewer.set_keep_aspect_ratio(True)
+        self.viewer.set_pointer_grab(False)
+        self.viewer.set_keyboard_grab(False)
+        self.canvas = Gtk.Fixed()
+        self.canvas.put(self.viewer, 0, 0)
+        self.scroll.add(self.canvas)
+        self.zoom_path = Path.home() / '.config/tritone/x32-zoom.json'
+        self.zoom = read_zoom(self.zoom_path)
+        for label, delta in [('−', -10), ('+', 10)]:
+            button = Gtk.Button(label=label)
+            button.set_size_request(44, 36)
+            button.connect('clicked', lambda _, d=delta: self.change_zoom(d))
+            bar.pack_start(button, False, False, 0)
+        self.zoom_label = Gtk.Label()
+        bar.pack_start(self.zoom_label, False, False, 3)
+        self.apply_zoom()
         for label, x, y in [('←', -280, 0), ('→', 280, 0), ('↑', 0, -160), ('↓', 0, 160), ('Home', -WIDTH, -HEIGHT)]:
             button = Gtk.Button(label=label)
-            button.set_size_request(48, 36)
+            button.set_size_request(42, 36)
             button.connect('clicked', lambda _, dx=x, dy=y: self.pan(dx, dy))
             bar.pack_start(button, True, True, 0)
         css = Gtk.CssProvider()
@@ -84,6 +109,15 @@ class Emergency(Gtk.Window):
         self.show_all()
         self.maximize()
         GLib.idle_add(self.start)
+    def apply_zoom(self):
+        width, height = round(WIDTH * self.zoom / 100), round(HEIGHT * self.zoom / 100)
+        self.viewer.set_size_request(width, height)
+        self.canvas.set_size_request(width, height)
+        self.zoom_label.set_text(f'{self.zoom}%')
+    def change_zoom(self, delta):
+        self.zoom = max(40, min(150, self.zoom + delta))
+        self.apply_zoom()
+        save_zoom(self.zoom_path, self.zoom)
     def pan(self, dx, dy):
         for adj, delta in [(self.scroll.get_hadjustment(), dx), (self.scroll.get_vadjustment(), dy)]:
             adj.set_value(max(adj.get_lower(), min(adj.get_upper() - adj.get_page_size(), adj.get_value() + delta)))
@@ -99,7 +133,7 @@ class Emergency(Gtk.Window):
         self.destroy()
     def start(self):
         try:
-            for tool in ('Xephyr', 'openbox', 'xauth', 'x32-edit'):
+            for tool in ('Xvfb', 'x11vnc', 'openbox', 'xauth', 'x32-edit'):
                 if not shutil.which(tool):
                     raise RuntimeError('Missing dependency: ' + tool)
             auth = Path(self.temp.name) / 'authority'
@@ -111,8 +145,8 @@ class Emergency(Gtk.Window):
             self.pipe = read
             os.set_blocking(read, False)
             try:
-                self.server = self.spawn(['Xephyr', '-parent', str(self.socket.get_id()), '-screen', f'{WIDTH}x{HEIGHT}x24',
-                                          '-no-host-grab', '-nolisten', 'tcp', '-auth', self.auth, '-displayfd', str(write)], pass_fds=(write,))
+                self.server = self.spawn(['Xvfb', '-screen', '0', f'{WIDTH}x{HEIGHT}x24',
+                                          '-nolisten', 'tcp', '-auth', self.auth, '-displayfd', str(write)], pass_fds=(write,))
             finally:
                 os.close(write)
             self.deadline = time.monotonic() + 15
@@ -148,6 +182,16 @@ class Emergency(Gtk.Window):
             config.write_text('<openbox_config><applications><application class="*"><decor>no</decor><position force="yes"><x>0</x><y>0</y></position></application></applications></openbox_config>')
             self.wm = self.spawn(['openbox', '--config-file', str(config)], env=env)
             self.app = self.spawn(['x32-edit'], env=env)
+            client, server = socket.socketpair()
+            try:
+                self.bridge = self.spawn(['x11vnc', '-display', display, '-auth', self.auth,
+                                          '-inetd', '-rfbport', '0', '-nopw', '-noshm', '-quiet'],
+                                         stdin=server, env=env)
+                if not self.viewer.open_fd(client.detach()):
+                    raise RuntimeError('Could not open the local emergency display')
+            finally:
+                client.close()
+                server.close()
             GLib.timeout_add(500, self.monitor)
         except Exception as error:
             self.fail(str(error))
@@ -155,7 +199,7 @@ class Emergency(Gtk.Window):
     def monitor(self):
         if self.closing:
             return False
-        if self.app.poll() is not None or self.server.poll() is not None:
+        if self.app.poll() is not None or self.server.poll() is not None or self.bridge.poll() is not None:
             self.destroy()
             return False
         return True
@@ -169,6 +213,7 @@ class Emergency(Gtk.Window):
         if self.closing:
             return
         self.closing = True
+        self.viewer.close()
         for p in reversed(self.children_owned):
             if p.poll() is None:
                 os.killpg(p.pid, signal.SIGTERM)

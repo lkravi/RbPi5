@@ -1,4 +1,5 @@
 import ast
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ import unittest
 SOURCE = Path(__file__).resolve().parents[1] / 'scripts/x32-touch'
 module = ast.parse(SOURCE.read_text())
 seed = next(n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == 'seed_preferences')
-namespace = {}
+namespace = {"json": json}
 exec(compile(ast.Module(body=[seed], type_ignores=[]), str(SOURCE), 'exec'), namespace)
 
 class X32Preferences(unittest.TestCase):
@@ -27,3 +28,19 @@ class X32Preferences(unittest.TestCase):
             path.write_text('existing user settings')
             namespace['seed_preferences'](home)
             self.assertEqual(path.read_text(), 'existing user settings')
+
+for name in ('read_zoom', 'save_zoom'):
+    node = next(n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    exec(compile(ast.Module(body=[node], type_ignores=[]), str(SOURCE), 'exec'), namespace)
+
+class ZoomPreferences(unittest.TestCase):
+    def test_roundtrip_limits_and_invalid_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'settings/zoom.json'
+            self.assertEqual(namespace['read_zoom'](path), 100)
+            for requested, expected in [(80, 80), (0, 40), (500, 150)]:
+                namespace['save_zoom'](path, requested)
+                self.assertEqual(namespace['read_zoom'](path), expected)
+            path.write_text('not json')
+            self.assertEqual(namespace['read_zoom'](path), 100)
+            self.assertFalse(path.with_suffix('.tmp').exists())
