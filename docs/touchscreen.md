@@ -224,3 +224,7 @@ wlr-randr --output SPI-1 --custom-mode 320x480@30Hz
 Keep transform 90 and the calibrated touch matrix. This is scheduling metadata, not a claim of 30 full-screen frames per second over the 16 MHz SPI bus. The output readback must report the current mode at 30 Hz, even if the broken native mode remains listed as preferred. Already-running GTK clients can retain stale timing; restarting just wf-panel-pi and Squeekboard after the mode change restored immediate menu scrolling and keyboard text updates. The user subsequently confirmed both work with the stylus. No compositor restart or reboot was performed.
 
 `scripts/display-wayland` now uses `--custom-mode 320x480@30Hz` for switching and recovery, and writes `mode --custom 320x480@30Hz` into both kanshi SPI profiles. Verification rejects the near-zero native rate; the regression test covers that distinction. The image builder installs this helper, so future generated configurations retain the workaround. Fresh-image boot/login testing is still pending.
+
+## Post-reboot update
+
+The installed Pi has now booted with the persisted overlay, transform, calibrated mapping and custom 30 Hz mode. See the [4 December reboot check](reboot-check-2026-12-04.md) for the exact evidence, the separate Wi-Fi reconnection issue, and interaction/image-build checks still pending. Earlier “no reboot” statements describe the original live repair, not this later validation.
