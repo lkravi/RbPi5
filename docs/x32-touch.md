@@ -36,6 +36,6 @@ The already-built **0.1.0-rc1 image does not include this later feature**. Rebui
 
 ## Verification
 
-Live prototype on the actual 480×320 SPI display: − reduced zoom from 100% to 80%, + increased it to 90%, preferences were written, and the same X32 PID remained running. No X/VNC TCP listeners appeared. Closing and reopening restored the saved 90% setting and rendered the editor. Operator stylus accuracy at changed zoom still requires verification. Connected-console operation and a freshly built image are not tested. Earlier prototype used Xephyr; the scalable version replaces it with Xvfb and GTK-VNC.
+Live prototype on the actual 480×320 SPI display: − reduced zoom from 100% to 80%, + increased it to 90%, preferences were written, and the same X32 PID remained running. No X/VNC TCP listeners appeared. Closing and reopening restored the saved 90% setting and rendered the editor. The operator subsequently confirmed operation (“all good”). The permanently installed script checksum matches the repository, dependencies and desktop shortcut are present, and saved viewer zoom reads 60%. Connected-console operation and a freshly built image are not tested. Earlier prototype used Xephyr; the scalable version replaces it with Xvfb and GTK-VNC.
 
 References: [GTK-VNC project](https://wiki.gnome.org/Projects/gtk%282d%29vnc), [x11vnc transport documentation](https://github.com/LibVNC/x11vnc/blob/master/x11vnc.1).
