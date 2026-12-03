@@ -62,6 +62,11 @@ else
   # The vendor/X11 backend has only the original two reboot-based modes.
   sudo rm "$work/root/usr/share/applications/tritone-both.desktop"
 fi
+sudo scripts/install-operations "$(realpath "$work/root")"
+release_dir="dist/release-$(cat VERSION)"
+sudo env TRITONE_PROFILE="$profile" TRITONE_REVISION="${TRITONE_REVISION:-$(git rev-parse HEAD)}" python3 scripts/release-metadata "$(realpath "$work/root")" "$release_dir"
+sudo chown -R "$(id -u):$(id -g)" "$release_dir"
+cp docs/release-notes.md "$release_dir/RELEASE-NOTES.md"
 sudo umount "$work/root"
 sudo losetup -d "$loop"
 loop=
@@ -70,3 +75,7 @@ name=tritone-pi5
 if [[ "$profile" == official ]]; then name=tritone-pi5-official; fi
 mv "$work/pi.img.xz" "dist/$name.img.xz"
 (cd dist && sha256sum "$name.img.xz" > "$name.img.xz.sha256")
+
+versioned="$name-$(cat VERSION).img.xz"
+ln -f "dist/$name.img.xz" "$release_dir/$versioned"
+(cd "$release_dir" && sha256sum "$versioned" release.json packages.tsv base-source.txt RELEASE-NOTES.md > SHA256SUMS)

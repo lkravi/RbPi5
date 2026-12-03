@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Record source provenance and installed packages for a mounted image."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+root, output = map(Path, sys.argv[1:])
+version = Path('VERSION').read_text().strip()
+if not re.fullmatch(r'[0-9A-Za-z.-]+', version):
+    raise SystemExit('Invalid VERSION')
+revision = os.environ.get('TRITONE_REVISION') or subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+output.mkdir(parents=True, exist_ok=True)
+metadata = {'version': version, 'revision': revision, 'profile': os.environ.get('TRITONE_PROFILE', 'vendor'), 'qualification': 'release candidate; fresh-image hardware acceptance pending', 'reproducibility': 'Pinned base; apt and external application downloads remain live inputs.'}
+(output / 'release.json').write_text(json.dumps(metadata, indent=2) + '\n')
+packages = subprocess.check_output(['chroot', str(root), 'dpkg-query', '-W', '-f=${Package}\t${Version}\t${Architecture}\n'], text=True)
+(output / 'packages.tsv').write_text(packages)
+(output / 'base-source.txt').write_text(Path('scripts/build-official').read_text() if metadata['profile'] == 'official' else Path('config/base.sha256').read_text())
+(root / 'usr/local/share/tritone/release.json').write_text(json.dumps(metadata, indent=2) + '\n')

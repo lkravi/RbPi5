@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Private settings backups. Restore validates all entries before writing."""
+import argparse
+import datetime
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import tarfile
+
+ROOTS = ('.config/labwc', '.config/kanshi', '.config/wf-panel-pi', '.config/pcmanfm',
+         '.config/vlc', '.config/imv', '.config/mimeapps.list', 'Media/Tritone/Playlists')
+TRITONE_FILES = ('.config/tritone/display-mode', '.config/tritone/media-window-defaults-v1')
+
+
+def allowed(name):
+    p = PurePosixPath(name)
+    return not p.is_absolute() and '..' not in p.parts and (name in TRITONE_FILES or any(name == r or name.startswith(r + '/') for r in ROOTS))
+
+
+def backup(home):
+    folder = home / 'Tritone Backups'
+    folder.mkdir(mode=0o700, exist_ok=True)
+    path = folder / (datetime.datetime.now().strftime('settings-%Y%m%d-%H%M%S-%f') + '.tar.gz')
+    def select(info):
+        return info if allowed(info.name) and (info.isfile() or info.isdir()) else None
+    with tarfile.open(path, 'x:gz') as archive:
+        for name in ROOTS + TRITONE_FILES:
+            source = home / name
+            if source.exists() and not source.is_symlink():
+                archive.add(source, arcname=name, filter=select)
+    return path
+
+
+def validate(archive, home):
+    members = archive.getmembers()
+    if len(members) > 20000 or sum(m.size for m in members) > 256 * 1024**2:
+        raise ValueError('Archive exceeds settings backup limits')
+    seen = set()
+    for m in members:
+        if not allowed(m.name) or not (m.isfile() or m.isdir()) or m.name in seen:
+            raise ValueError('Unsafe or unexpected archive entry: ' + m.name)
+        seen.add(m.name)
+        target = home / m.name
+        if any((home / Path(*Path(m.name).parts[:i])).is_symlink() for i in range(1, len(Path(m.name).parts) + 1)):
+            raise ValueError('Restore destination contains a symlink: ' + m.name)
+        if target.exists() and target.is_dir() != m.isdir():
+            raise ValueError('Restore destination type conflict: ' + m.name)
+    return members
+
+
+def restore(path, home, apply=False):
+    with tarfile.open(path, 'r:gz') as archive:
+        members = validate(archive, home)
+        if not apply:
+            return '\n'.join(m.name for m in members)
+        previous = backup(home)
+        for m in members:
+            target = home / m.name
+            if m.isdir():
+                target.mkdir(parents=True, exist_ok=True, mode=0o700)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                with archive.extractfile(m) as source, target.open('wb') as dest:
+                    shutil.copyfileobj(source, dest)
+                target.chmod(0o600)
+        return f'Restored settings. Pre-restore backup: {previous}. Log out/in only when ready; no session restart performed.'
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['backup', 'preview', 'restore'])
+    parser.add_argument('archive', type=Path, nargs='?')
+    args = parser.parse_args()
+    if args.action != 'backup' and not args.archive:
+        parser.error('An archive is required')
+    try:
+        print(backup(Path.home()) if args.action == 'backup' else restore(args.archive, Path.home(), args.action == 'restore'))
+    except (OSError, ValueError, tarfile.TarError) as error:
+        parser.exit(1, str(error) + '\n')

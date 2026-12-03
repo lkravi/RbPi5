@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=${1:-/}
+[[ $EUID == 0 ]] || { echo 'Run with sudo'; exit 1; }
+backup="$root/var/backups/tritone-operations/$(date +%Y%m%d-%H%M%S)-$$"
+mkdir -p "$backup"
+chmod 700 "$backup"
+put() {
+  local source=$1 destination=$2 mode=$3
+  if [[ -e "$root/$destination" ]]; then
+    mkdir -p "$backup/previous/$(dirname "$destination")"
+    cp -a "$root/$destination" "$backup/previous/$destination"
+  else
+    printf '%s\n' "$destination" >> "$backup/created.txt"
+  fi
+  install -Dm"$mode" "$source" "$root/$destination"
+}
+for tool in health event-mode recovery; do put "scripts/$tool" "usr/local/bin/tritone-$tool" 755; done
+for tool in health event; do put "config/tritone-$tool.desktop" "usr/share/applications/tritone-$tool.desktop" 644; done
+put docs/operations.md usr/local/share/tritone/operations.md 644
+printf 'Installed operations tools. Rollback record: %s\n' "$backup"

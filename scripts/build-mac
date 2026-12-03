@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+export TRITONE_REVISION=$(git rev-parse HEAD)
 vm=tritone-builder
 [[ "$(uname -sm)" == "Darwin arm64" ]]
 if ! limactl list --format '{{.Name}}' | grep -Fx "$vm" >/dev/null; then
@@ -9,9 +10,10 @@ if ! limactl list --format '{{.Name}}' | grep -Fx "$vm" >/dev/null; then
 else
   limactl start "$vm"
 fi
-limactl shell "$vm" -- bash -se -- "$repo" <<'LINUX'
+limactl shell "$vm" -- bash -se -- "$repo" "$TRITONE_REVISION" <<'LINUX'
 set -eu
 src=$1
+export TRITONE_REVISION=$2
 mkdir -p ~/tritone-build
 cd ~/tritone-build
 sudo apt-get update
@@ -25,3 +27,8 @@ for file in tritone-pi5-official.img.xz tritone-pi5-official.img.xz.sha256; do
   mv "dist/$file.partial" "dist/$file"
 done
 (cd dist && shasum -a 256 -c tritone-pi5-official.img.xz.sha256)
+
+version=$(cat VERSION)
+mkdir -p "dist/release-$version"
+limactl shell "$vm" -- bash -c 'cd ~/tritone-build/dist && tar -cf - "release-$(cat ../VERSION)"' | tar -C dist -xf -
+(cd "dist/release-$version" && shasum -a 256 -c SHA256SUMS)

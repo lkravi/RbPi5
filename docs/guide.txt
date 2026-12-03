@@ -177,3 +177,10 @@ To restore these default applications later:
   tritone-media-window-setup --force
 These defaults are set once per user; later personal choices are respected.
 See docs/media-windows.md for setup, backups, and implementation details.
+
+EVENT OPERATIONS AND RECOVERY
+Open Tritone Event Mode for large media, X32, sync and display buttons.
+Tritone Health Check exports a private report under Documents/Tritone Reports.
+Back Up Settings saves a private archive under ~/Tritone Backups; copy it off
+this card. Media, X32 scenes and credentials require separate backups.
+See /usr/local/share/tritone/operations.md for preview/restore and release checks.

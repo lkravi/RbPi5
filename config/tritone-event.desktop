@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone Event Mode
+Exec=tritone-event-mode
+Icon=applications-multimedia
+Terminal=false
+Categories=AudioVideo;

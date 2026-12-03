@@ -1,0 +1,16 @@
+# Reliability and event workflow plan
+
+1. Acceptance: collect live health evidence; record stylus, scrolling, keyboard, media, cable and reboot checks separately. Never infer physical success from processes. Reboot and desktop interruption require operator approval.
+2. Release: version the image, record source revision, base checksum and installed package manifest, publish SHA-256 checksums and release notes. Build on GitHub ARM64 because the Mac lacks free space. Live apt repositories and external downloads mean builds are traceable, not bit-for-bit reproducible. Never flash the working card as part of a build.
+3. Health Check: a read-only desktop shortcut and JSON report with network, storage, temperature/voltage, outputs, touch configuration presence and media service state. No credentials or journal/config dumps in exported reports.
+4. Event Mode: a compact scrollable launcher for media folders, X32, sync, display modes and health. Keep existing applications and workflows.
+5. Recovery: private user-settings/playlists backups, preview before explicit restore, strict archive validation and pre-restore backup; installer records prior program files for rollback. Media, Wi-Fi credentials and rclone secrets require separate secure backups.
+
+Acceptance gates: automated tests, live non-disruptive checks, physical operator checks, approved reboot/network reconnect, HDMI cable fallback, then fresh-image boot on spare storage. An image may be built before all gates pass but must be labelled a release candidate.
+
+## Implementation status
+
+- Implemented: Event Mode, Health Check, recovery tools, image integration, versioned release metadata and package manifest, release notes and operator procedures.
+- Automated: 19 tests pass, including recovery roundtrip/pre-restore backup and archive path/link rejection; Python compilation and shell syntax checks pass.
+- Live: staged health script ran successfully on the Pi; Raigala connected, HDMI 1920×1200, SPI 320×480 at 30 Hz/transform 90, no undervoltage flags. Event Mode preview was inspected on SPI and adjusted to maximize with a persistent scrollbar.
+- Pending: operator sudo authentication for installation, GitHub CLI reauthentication for Actions build, physical acceptance answers, approved reboot/cable tests and fresh-image boot on spare storage. No image build or live installation is claimed complete yet.

@@ -69,8 +69,14 @@ Kanshi also has touchscreen-only and HDMI-only profiles. With only SPI connected
 
 On 3 December 2026, live testing on kernel 6.18.65+rpt-rpi-2712, labwc 0.20.2 and wf-panel-pi 1.43 verified both outputs through all three modes, simultaneous bars on HDMI and SPI, five calibrated application clicks, and a stylus button activation and window-close action. A Bluetooth-mouse test button and desktop Event Media launch also succeeded after cancelling old modal dialogs. The installed driver configuration and matrix are persisted. See the engineering guide for the measured accuracy and remaining tests.
 
-**Not yet hardware-tested:** reboot-time overlay loading, greeter behavior, HDMI cable removal/reconnection and a freshly built image. The repair did not reboot or flash the Pi. Automated checks do not replace these tests.
+**Still awaiting verification:** greeter behavior, post-reboot physical interaction, HDMI cable removal/reconnection, automatic home Wi-Fi reconnection and a freshly built image. Installed overlay loading was confirmed after reboot. No storage has been flashed. Automated checks do not replace these tests.
 
 ## Legacy vendor build (not the current deployment)
 
 The old Bookworm path remains for recovery/reference. Put the vendor image named in `config/base.sha256` at the repository root and run `scripts/build "/path/to/vendor.img"` on ARM64 Linux. This produces `dist/tritone-pi5.img.xz` and uses the legacy `scripts/display` KMS-toggle/reboot behavior. Do not run that switcher on official Trixie. Git ignores base images, generated images and credentials. The GitHub workflow and Mac builder now use the official path instead.
+
+## Event operations and releases
+
+See the [five-stage project plan](docs/project-plan.md) and [operations and recovery guide](docs/operations.md). New images include Event Mode, Health Check and private settings backup tools. Existing installations can add them with `sudo scripts/install-operations /`, followed by `tritone-desktop` as the desktop user.
+
+`VERSION` names the release candidate. Builds also produce `dist/release-VERSION/` with a versioned image, SHA256SUMS, source revision, installed package manifest, pinned base reference and release notes. Verify with `sha256sum -c SHA256SUMS` (Mac: `shasum -a 256 -c SHA256SUMS`). Package/download inputs remain live; this is a traceable build, not a bit-for-bit reproducibility guarantee.

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tritone Health Check
+Exec=tritone-event-mode --health
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;

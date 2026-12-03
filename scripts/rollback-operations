@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Preview or restore one operations installer backup. Does not restart apps."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import sys
+
+ALLOWED = {'usr/local/bin/tritone-' + name for name in ('health', 'event-mode', 'recovery')}
+ALLOWED |= {'usr/share/applications/tritone-' + name + '.desktop' for name in ('health', 'event')}
+ALLOWED.add('usr/local/share/tritone/operations.md')
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('backup', type=Path)
+parser.add_argument('--apply', action='store_true')
+args = parser.parse_args()
+base = Path('/var/backups/tritone-operations').resolve()
+record = args.backup.resolve()
+if record.parent != base or not record.is_dir():
+    parser.error('Select one installer backup directory under /var/backups/tritone-operations')
+created_file = record / 'created.txt'
+created = set(created_file.read_text().splitlines()) if created_file.exists() else set()
+previous = record / 'previous'
+saved = {str(p.relative_to(previous)) for p in previous.rglob('*') if p.is_file()} if previous.exists() else set()
+if not created | saved <= ALLOWED:
+    parser.error('Unexpected path in rollback record')
+for name in sorted(created | saved):
+    target = Path('/') / name
+    if target.is_symlink() or any(p.is_symlink() for p in target.parents):
+        parser.error('Symlink destination rejected: ' + name)
+    print(('Restore ' if name in saved else 'Remove ') + name)
+if args.apply:
+    if os.geteuid() != 0:
+        parser.error('Apply requires sudo')
+    # Preserve current files, allowing a mistaken rollback to be reversed.
+    current = record / 'before-rollback'
+    current.mkdir(mode=0o700, exist_ok=False)
+    for name in sorted(created | saved):
+        target = Path('/') / name
+        if target.exists():
+            dest = current / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(target, dest)
+        if name in saved:
+            shutil.copy2(previous / name, target)
+        elif target.exists():
+            target.unlink()
+    print('Rollback complete; desktop shortcut copies may need refreshing/removing. No session restart.')
