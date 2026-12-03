@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-base=$(realpath "${1:?Usage: scripts/build BASE.img}")
+default_base="$HOME/$(cat config/base-image.home-relative)"
+base=$(realpath "${1:-$default_base}")
 [[ -f "$base" ]]
 expected=$(cut -d ' ' -f1 config/base.sha256)
 printf '%s  %s\n' "$expected" "$base" | sha256sum -c -
