@@ -17,6 +17,8 @@ put() {
 }
 # Validate and back up the configuration before installing the launchers.
 python3 scripts/configure-touch "$root"
+python3 scripts/configure-menu "$root"
+put config/squeekboard-output usr/share/squeekboard/output 644
 put scripts/display-wayland usr/local/bin/tritone-display 755
 put scripts/desktop usr/local/bin/tritone-desktop 755
 put docs/guide.txt usr/local/share/tritone/guide.txt 644

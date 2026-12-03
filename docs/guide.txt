@@ -49,15 +49,17 @@ On first connection choose Mixer -> PC to load the live console settings.
 Use HDMI for the full mixer UI.
 
 Displays on the official Trixie / labwc build
-3.5-inch Touchscreen puts SPI-1 at the left and its compact top bar on the
-small screen. HDMI remains available at 1920x1200 to the right.
-HDMI Monitor puts the Dell at the left with its full top bar; the touchscreen
-remains enabled to the right as a fallback.
-Both Displays keeps the Dell at the left and puts the compact control bar on
-the touchscreen to the right. Windows can be moved between displays.
+3.5-inch Touchscreen puts SPI-1 at the left and HDMI at 1920x1200 to the right.
+HDMI Monitor and Both Displays put the Dell at the left, touchscreen at right.
+All three modes show bars on BOTH connected screens: the full main bar with
+Wi-Fi/Bluetooth status on HDMI, and a compact menu/launcher/volume/clock bar at
+the top of SPI. The compact bar uses the panel's built-in dock and omits long
+window labels. Windows can be moved between displays. Larger title-bar buttons
+remain enabled while the touchscreen is available.
 These shortcuts apply live, without logout or reboot. They remember the mode.
-If HDMI is disconnected, kanshi selects the touchscreen-only profile and moves
-the bar there. Reconnection restores the selected dual-display layout.
+If HDMI is disconnected, kanshi selects the touchscreen-only profile with one
+compact bar including Wi-Fi/Bluetooth controls. The unused second bar is hidden.
+Reconnection restores the selected dual-display layout and both bars.
 The switcher never disables an output. A failed change retains the old profile
 and attempts to recover SPI-1. Do not use the old vendor KMS-toggle script on
 Trixie. Vendor-image builds still use the legacy reboot-based switcher.
@@ -65,6 +67,10 @@ Trixie. Vendor-image builds still use the legacy reboot-based switcher.
 Use a stylus and release between taps. The MHS3528 is only 480x320 in landscape;
 full X32, browser and office dialogs may exceed this size. Use HDMI for those.
 Escape cancels an oversized launch dialog; Alt + mouse drag can move a window.
+Desktop icons use double-click. If the mouse moves but icons do nothing, check
+the main bar for old Execute File or Rename File dialogs. Select and cancel
+those dialogs: they can block the file manager's desktop even when minimized.
+Test an ordinary application's button before assuming the mouse is broken.
 Desktop launchers are executable local copies, not non-executable symlinks.
 Run tritone-desktop after upgrading installed launchers to refresh the copies.
 
@@ -115,6 +121,7 @@ Quick diagnostics on the Pi
   cat /proc/fb
   wlr-randr
   libinput list-devices
+  wlrctl toplevel list
   tritone-display hdmi
   tritone-display touch
   tritone-display both
@@ -128,3 +135,16 @@ to the live desktop socket in that directory (usually wayland-0). Reconfigure
 labwc with LABWC_PID set to the verified desktop compositor PID. Do not launch
 a second compositor. Keep touch captures time-limited; an evtest --grab holds
 touch away from the desktop until it exits.
+
+Small-screen Raspberry menu and keyboard
+The small-screen menu uses categories, Search at the top and a wide scrollbar
+on the right. Drag the scrollbar to reach lower categories. Releasing it should
+leave the menu open. Tap Search for the on-screen keyboard; use its hide key
+when finished. Apps that support text input request the keyboard automatically.
+The compact bar also has a keyboard toggle for other apps. HDMI keeps the full
+status bar and standard menu. The keyboard is assigned to SPI-1.
+
+A panel plugin update requires a panel restart to take effect; installing a
+new library does not change the already-running menu. Ask before restarting
+the bars. See docs/touchscreen.md for patch reapplication after package updates
+and the distinction between live tests and pending reboot/image tests.

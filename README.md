@@ -32,7 +32,7 @@ tritone-desktop
 tritone-display both
 ```
 
-Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest and grim. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
+Run the last two commands as the logged-in desktop user from a desktop terminal. The display installer requires Python 3, python3-gi, gir1.2-gtk-3.0, wlr-randr and kanshi; the image builder supplies them. Diagnostic tools are libinput-tools, evtest, grim and wlrctl. The installer backs up edited files and never reboots or restarts the session. If the overlay was not already loaded at runtime, it needs an approved reboot before the screen exists.
 
 Existing user labwc settings can override the installed global matrix. Reconcile previous user calibration as described in the [touchscreen engineering guide](docs/touchscreen.md); do not stack matrices.
 
@@ -42,11 +42,13 @@ All modes retain both connected outputs. The Dell stays at 1920×1200; the small
 
 | Shortcut | Left display | Top bar |
 | --- | --- | --- |
-| 3.5-inch Touchscreen | SPI-1 | SPI-1, compact controls |
-| HDMI Monitor | HDMI-A-1 | HDMI-A-1, original controls |
-| Both Displays | HDMI-A-1 | SPI-1, compact controls |
+| 3.5-inch Touchscreen | SPI-1 | Full bar on HDMI; compact top bar on SPI |
+| HDMI Monitor | HDMI-A-1 | Full bar on HDMI; compact top bar on SPI |
+| Both Displays | HDMI-A-1 | Full bar on HDMI; compact top bar on SPI |
 
-Switches apply live and remember the mode. Kanshi also has touchscreen-only and HDMI-only profiles. Failed changes attempt to retain a usable display. The panel uses the top layer and an ordered monitor/widget refresh for wf-panel-pi 1.43. Large browser, office and mixer dialogs still need HDMI.
+Switches apply live and remember the mode. With both displays connected, HDMI Monitor and Both Displays share the same layout. Wi-Fi and Bluetooth remain on the full HDMI bar. The SPI bar uses wf-panel-pi's built-in dock at the top, with menu, launchers, volume and clock; it avoids long task labels. This is one panel process, not two competing instances. Touch-friendly window controls remain enlarged while SPI is enabled.
+
+Kanshi also has touchscreen-only and HDMI-only profiles. With only SPI connected, its single compact bar includes Wi-Fi/Bluetooth status; the second bar is hidden. Failed changes attempt to retain a usable display. Both bars use the top layer and an ordered monitor/widget refresh for wf-panel-pi 1.43. Large browser, office and mixer dialogs still need HDMI.
 
 ## Documentation and validation
 
@@ -54,7 +56,7 @@ Switches apply live and remember the mode. Kanshi also has touchscreen-only and 
 - [Operator guide](docs/guide.txt): display controls, media workflow, X32, JACK, cloud sync and everyday commands.
 - `python3 -m unittest discover -s tests`: configuration, calibration, panel and rollback checks.
 
-On 3 December 2026, live testing on kernel 6.18.65+rpt-rpi-2712, labwc 0.20.2 and wf-panel-pi 1.43 verified both outputs through all three modes, visible bars on HDMI and SPI, five calibrated application clicks, and a stylus button activation and window-close action. The installed driver configuration and matrix are persisted. See the engineering guide for the measured accuracy and remaining tests.
+On 3 December 2026, live testing on kernel 6.18.65+rpt-rpi-2712, labwc 0.20.2 and wf-panel-pi 1.43 verified both outputs through all three modes, simultaneous bars on HDMI and SPI, five calibrated application clicks, and a stylus button activation and window-close action. A Bluetooth-mouse test button and desktop Event Media launch also succeeded after cancelling old modal dialogs. The installed driver configuration and matrix are persisted. See the engineering guide for the measured accuracy and remaining tests.
 
 **Not yet hardware-tested:** reboot-time overlay loading, greeter behavior, HDMI cable removal/reconnection and a freshly built image. The repair did not reboot or flash the Pi. Automated checks do not replace these tests.
 

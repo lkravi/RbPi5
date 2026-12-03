@@ -94,7 +94,8 @@ class LiveProfiles(unittest.TestCase):
             self.assertEqual((state / 'display-mode').read_text().strip(), 'touch')
             self.assertIn('tritone-touch-only', kanshi.read_text())
             self.assertIn('tritone-hdmi-only', kanshi.read_text())
-            self.assertIn('monitor=SPI-1', panel.read_text())
+            self.assertIn('monitor=HDMI-A-1', panel.read_text())
+            self.assertIn('[dock]\nmonitor=SPI-1', panel.read_text())
             self.assertIn('layer=top', panel.read_text())
             self.assertIn('window.button.width: 36', (base / 'labwc/themerc-override').read_text())
 
@@ -163,7 +164,69 @@ class LiveProfiles(unittest.TestCase):
             self.assertEqual(final['panel']['layer'], 'top')
             self.assertEqual(final['panel']['widgets_left'], 'smenu launchers')
             self.assertEqual(final['panel']['widgets_right'], 'clock tray')
+            self.assertEqual(final['dock']['monitor'], 'SPI-1')
+            self.assertEqual(final['dock']['position'], 'top')
+            self.assertIn('nmenu', final['dock']['widgets_left'])
+            self.assertEqual(final['nmenu']['hierarchic'], 'true')
             self.assertIn('widgets_left=\n', writes[0])
+
+    def test_single_output_has_one_bar_and_spi_keeps_network_controls(self):
+        import configparser
+        for output in ('SPI-1', 'HDMI-A-1'):
+            with self.subTest(output=output), tempfile.TemporaryDirectory() as temp:
+                base = Path(temp)
+                state = base / 'tritone'
+                state.mkdir()
+                panel = base / 'wf-panel-pi/wf-panel-pi.ini'
+                with patch.object(display, 'BASE', base), patch.object(display, 'STATE', state), patch.object(display, 'PANEL', panel), patch.object(display, 'outputs', return_value={output: {'enabled': True}}), patch.object(display, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='')), patch.object(display.time, 'sleep'):
+                    display.panel('HDMI-A-1')
+                final = configparser.ConfigParser()
+                final.read(panel)
+                self.assertEqual(final['panel']['monitor'], output)
+                self.assertEqual(final['dock']['widgets_left'], '')
+                self.assertEqual(final['dock']['widgets_right'], '')
+                if output == 'SPI-1':
+                    self.assertIn('nmenu', final['panel']['widgets_left'])
+                    self.assertIn('bluetooth', final['panel']['widgets_right'])
+                    self.assertIn('netman', final['panel']['widgets_right'])
+                    self.assertNotIn('window-list', final['panel']['widgets_left'])
+
+
+class ScrollableMenu(unittest.TestCase):
+    def test_menu_patch_is_idempotent_and_keeps_scroll_adjustment_shared(self):
+        with tempfile.TemporaryDirectory() as temp:
+            ui = Path(temp) / 'usr/share/wf-panel-pi/ui/gmenu.ui'
+            ui.parent.mkdir(parents=True)
+            ui.write_text('''<interface><requires lib="gtk+" version="3.24"/>
+              <object class="GtkWindow" id="gmenu"><child><object class="GtkBox">
+                <property name="border-width">20</property>
+                <child><object class="GtkScrolledWindow" id="scrollwin"><child>
+                  <object class="GtkIconView" id="iconview"/>
+                </child></object><packing><property name="position">1</property></packing></child>
+                <child><object class="GtkSearchEntry" id="searchbar"/></child>
+              </object></child></object></interface>''')
+            for _ in range(2):
+                result = subprocess.run(['python3', str(ROOT / 'scripts/configure-menu'), temp], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            tree = ET.parse(ui)
+            self.assertEqual(len(tree.findall(".//object[@id='tritone_menu_scrollbar']")), 1)
+            scroll = tree.find(".//object[@id='scrollwin']")
+            bar = tree.find(".//object[@id='tritone_menu_scrollbar']")
+            self.assertEqual(scroll.find("property[@name='vadjustment']").text, bar.find("property[@name='adjustment']").text)
+            self.assertLess(list(scroll).index(scroll.find("property[@name='vadjustment']")), list(scroll).index(scroll.find('child')))
+            self.assertEqual(bar.find("property[@name='width-request']").text, '32')
+            self.assertEqual(scroll.find("property[@name='width-request']").text, '400')
+            self.assertEqual(len(tree.findall(".//object[@id='iconview']")), 1)
+            self.assertTrue(list(ui.parent.glob('gmenu.ui.before-tritone-*')))
+
+    def test_unknown_menu_layout_is_not_modified(self):
+        with tempfile.TemporaryDirectory() as temp:
+            ui = Path(temp) / 'usr/share/wf-panel-pi/ui/gmenu.ui'
+            ui.parent.mkdir(parents=True)
+            ui.write_text('<interface/>')
+            result = subprocess.run(['python3', str(ROOT / 'scripts/configure-menu'), temp], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(ui.read_text(), '<interface/>')
 
 
 if __name__ == '__main__':

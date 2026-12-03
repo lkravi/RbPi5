@@ -1,0 +1,3 @@
+#!/bin/sh
+# Keep touch text entry on the physical touchscreen when HDMI is also present.
+export SQUEEKBOARD_PREFERRED_OUTPUT=SPI-1

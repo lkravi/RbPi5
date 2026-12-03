@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run on the Pi (or inside the ARM image build). Does not restart the panel.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $EUID == 0 ]] || { echo 'Run with sudo'; exit 1; }
+apt-get install -y --no-install-recommends git ca-certificates build-essential meson ninja-build gettext libgtkmm-3.0-dev wf-panel-pi-dev libgtk-layer-shell-dev libglm-dev libmenu-cache-dev
+work=$(mktemp -d /tmp/tritone-menu-build.XXXXXX)
+git clone https://github.com/raspberrypi-ui/wfplug-imenu.git "$work/source"
+git -C "$work/source" checkout --detach 551255856035fa43f1c6d1b92ddd07973bf18437
+git -C "$work/source" apply "$PWD/patches/wfplug-imenu-scrollbar.patch"
+meson setup "$work/build" "$work/source" --prefix=/usr --buildtype=release
+meson compile -C "$work/build"
+target=$(dpkg-query -L wfplug-imenu | sed -n '\|/wf-panel-pi/libnmenu\.so$|p')
+test -f "$target"
+backup="/var/backups/tritone-display/menu-$(date +%Y%m%d-%H%M%S)-$$"
+mkdir -p "$backup"
+cp -a "$target" "$backup/"
+# Atomic replacement leaves an already-running panel's mapped library intact.
+install -m644 "$work/build/src/libnmenu.so" "$target.tritone-new"
+mv "$target.tritone-new" "$target"
+echo "Installed scrollbar fix; original: $backup. Restart panel separately when authorized. Build: $work"

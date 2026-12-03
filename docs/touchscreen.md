@@ -113,14 +113,18 @@ Observed Euclidean error was about 1.4–10.3 pixels. A separate window fitting 
 
 `scripts/display-wayland` becomes `/usr/local/bin/tritone-display` on the official image. The legacy `scripts/display` remains only for the vendor build.
 
-- `touch`: SPI at `(0,0)`, Dell at `(480,0)`, compact bar on SPI.
-- `hdmi`: Dell at `(0,0)`, SPI at `(1920,0)`, original bar on Dell.
-- `both`: same layout as hdmi, compact bar on SPI.
+- `touch`: SPI at `(0,0)`, Dell at `(480,0)`.
+- `hdmi`: Dell at `(0,0)`, SPI at `(1920,0)`.
+- `both`: same layout as hdmi.
+
+All three now show the full main bar on HDMI and a compact top bar on SPI when both are connected. The compact bar is the built-in `[dock]` surface of the same wf-panel-pi process, configured with `position=top`, `layer=top`, `exclusive=true`, `offset=0`, `autohide=false` and 32-pixel icons. It has a menu, launchers, volume and clock; the main HDMI bar retains the full status area including Wi-Fi and Bluetooth. Do not start a second wf-panel-pi instance: it is a singleton application.
+
+When only one display is enabled, the main bar moves there and the dock has empty widget lists so it is hidden. SPI-only mode includes Bluetooth and network widgets and omits expanding task labels to fit 480 pixels. The larger title-bar buttons remain enabled whenever SPI is active, including HDMI mode.
 - `start`: restores the saved mode at desktop login, defaulting to touch for a new user.
 
 All three retain both connected outputs. Kanshi profiles also handle SPI-only and HDMI-only connections. Profiles identify connectors by name, not card number. The helper dry-runs output changes, verifies the resulting modes/positions, serializes switches, saves prior configuration, and attempts SPI recovery if applying a change fails. It never toggles KMS or requests a reboot.
 
-The panel needed additional handling. Moving its monitor and replacing its widgets together could leave the bar invisible. The final helper keeps it on the **top layer**, applies theme changes before panel changes, and separates moving an empty bar from populating it. Visible bars on both screens were verified after this correction. No panel or desktop restart was needed. Original panel and theme settings are saved for HDMI mode; touch/both use compact menu, task list, volume and clock widgets.
+The panel needed additional handling. Moving its monitor and replacing its widgets together could leave the bar invisible. The final helper keeps it on the **top layer**, applies theme changes before panel changes, and separates moving an empty bar from populating it. Visible bars on both screens were verified after this correction. The desktop session remained running, but panel logs subsequently revealed automatic panel respawns during widget replacement. Avoid replacing widgets while a menu is open; explicitly obtain approval before a deliberate panel restart. Original panel and theme settings are saved as a baseline. The full HDMI bar preserves the original widget layout; the original theme is restored when SPI is absent. The earlier single-bar implementation moved the main bar between screens; it was superseded by the dual-bar arrangement after the user requested full status visibility on HDMI while retaining touch controls.
 
 Kanshi runs post-profile commands to put the panel on the available output, including a disconnected-HDMI fallback. The settings UI can rewrite the kanshi config; the next Tritone shortcut or login restores the saved Tritone mode. Physical cable removal/reconnection still needs a hardware test.
 
@@ -129,7 +133,9 @@ Kanshi runs post-profile commands to put the panel on the available output, incl
 Two separate problems obscured the working touch mapping:
 
 1. An orphaned root-owned `sudo evtest --grab` wrapper remained after the original raw test and consumed substantial CPU. It was identified by PID, command line and parent before termination. Do not broadly kill input or compositor processes. Tests must release grabs and close input file descriptors on completion; use bounded capture times.
-2. Desktop shortcuts were non-executable symlinks. Activating them produced repeated **Execute File** dialogs, some wider than 480 pixels, with close controls outside the visible screen. `scripts/desktop` now backs up prior links/files and installs executable, user-owned launcher copies. Existing dialogs are not retroactively closed by replacing the shortcuts; Escape cancels them.
+2. Desktop launchers produced repeated **Execute File** dialogs, some wider than 480 pixels, with close controls outside the visible screen. The initial change to executable, user-owned copies did not eliminate these prompts; this remains under investigation. Existing dialogs can be cancelled with Escape after focusing the specific dialog.
+
+A later mouse report had the same modal-dialog complication: the pointer moved on HDMI, but desktop-icon actions appeared blocked while two Execute File dialogs and a Rename File dialog remained open. No keys/buttons were stuck in the kernel input state. A separate fullscreen GTK test button on HDMI received a physical Bluetooth-mouse click; after the old dialogs were cancelled, Event Media opened normally from the desktop. `wlrctl toplevel list` identified those windows without restarting the desktop.
 
 Do not treat every missed close action as calibration failure. First check that the actual control is visible and that a modal dialog is not consuming input. Full X32, browser and office interfaces often exceed 480×320 and should use HDMI.
 
@@ -165,6 +171,7 @@ export WAYLAND_DISPLAY=wayland-0  # use the socket actually found above
 wlr-randr
 cat /proc/bus/input/devices
 libinput list-devices
+wlrctl toplevel list
 ```
 
 Read `~/.config/labwc/rc.xml`, `/etc/xdg/labwc/rc.xml`, `~/.config/kanshi/config`, `~/.config/wf-panel-pi/wf-panel-pi.ini` and udev properties for the discovered ADS7846 event device. For a compositor reload from SSH, set `LABWC_PID` to the verified labwc PID and run `labwc --reconfigure`. This reloads settings; do not start another compositor or restart lightdm.
@@ -185,10 +192,20 @@ Restore only the relevant files from the chosen backup. Reload labwc after resto
 
 ## What has and has not been verified
 
-Hardware-tested live: runtime SPI DRM registration alongside HDMI; upright transform 90; calibrated application coordinates; stylus button and window-close actions; all three output layouts; visible top bars on both outputs after the fix; matching installed/repository helpers; removal of the stale test process. Boot settings and mapping were read back after installation.
+Hardware-tested live: runtime SPI DRM registration alongside HDMI; upright transform 90; calibrated application coordinates; stylus button and window-close actions; all three output layouts; simultaneous full HDMI and compact SPI top bars; Bluetooth-mouse button activation and desktop Event Media launching after old modal dialogs were cleared; matching installed/repository helpers; removal of the stale test process. Boot settings and mapping were read back after installation.
 
-Automated: idempotent boot/global-config updates including the real labwc XML namespace, refusal of conflicting overlays or disabled KMS, matrix/output-transform composition, both-output retention, single-output positioning, failed-apply recovery, panel refresh preserving the original full layout, default official-build dispatch, and configuration creation for an empty user home. The empty-home test simulates output responses; it does not constitute a boot test.
+Automated: idempotent boot/global-config updates including the real labwc XML namespace, refusal of conflicting overlays or disabled KMS, matrix/output-transform composition, both-output retention, single-output positioning, failed-apply recovery, panel refresh preserving the original full layout, simultaneous panel/dock assignment, single-output bar fallback with network controls, default official-build dispatch, and configuration creation for an empty user home. The empty-home test simulates output responses; it does not constitute a boot test.
 
 Still awaiting hardware verification: reboot-time driver loading, login/greeter behavior, physical HDMI unplug/replug, and an image built from this final revision. No reboot, reflash or final image build was performed during the live repair. Recheck these before relying on a rebuilt card at an event.
 
 Reference behavior: [labwc configuration](https://labwc.github.io/labwc-config.5.html), [labwc theme overrides](https://labwc.github.io/labwc-theme.5.html), and the [Raspberry Pi panel implementation](https://github.com/raspberrypi-ui/wf-panel-pi). The calibration numbers and verification results above come from this hardware, rather than those general references.
+
+### Small-screen application menu
+
+The stock cascading `smenu` clips on a 480×320 output. The SPI bar uses Raspberry Pi’s `wfplug-imenu` (`nmenu`) category/search menu instead; HDMI retains `smenu`. `scripts/configure-menu` backs up and adapts `/usr/share/wf-panel-pi/ui/gmenu.ui`: compact margins, Search above the content, a flexible scrolling area with a shared GtkAdjustment and a 32-pixel vertical scrollbar.
+
+Upstream nmenu 0.15 dismisses its fullscreen window on any bubbled button release, including a scrollbar release. `patches/wfplug-imenu-scrollbar.patch` excludes GtkRange and text-entry interactions from that click-away handler, respects other reserved surfaces, and initially focuses the icon view so opening the menu does not immediately summon the keyboard. `scripts/build-touch-menu` builds upstream commit `551255856035fa43f1c6d1b92ddd07973bf18437` with this patch and atomically replaces the plugin after backing up the original. It does not restart the running panel. The official image build invokes it inside the ARM root filesystem. A package update can replace both the plugin and UI; reapply the build helper and configure-menu after such an update.
+
+Current validation: after the user authorized a panel-only restart, the patched menu was loaded and remote pointer clicks scrolled to Help/Preferences without dismissing it. Clicking Search displayed Squeekboard on SPI while leaving Search visible. Physical stylus end-of-scroll and keyboard typing confirmation are still pending. Fresh image and reboot validation remain outstanding.
+
+Squeekboard was installed but not running after the original runtime overlay activation. Starting `/usr/bin/sbout` enabled the keyboard in the live session. The standard `squeekboard.desktop` autostart invokes `sbtest`, which starts it when libinput detects a touchscreen. Persisting the overlay makes that device available at normal login; this still needs a reboot/login test. `config/squeekboard-output`, installed as `/usr/share/squeekboard/output`, sets `SQUEEKBOARD_PREFERRED_OUTPUT=SPI-1`. The compact bar configuration includes the `squeek` manual toggle for applications that do not request a keyboard automatically. Automatic appearance depends on application text-input support; it is not guaranteed for every app. See [Raspberry Pi’s touchscreen support description](https://www.raspberrypi.com/news/a-new-release-of-raspberry-pi-os/).

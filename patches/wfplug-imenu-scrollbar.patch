@@ -1,0 +1,46 @@
+--- a/src/nmenu.c
++++ b/src/nmenu.c
+@@ -228,7 +228,7 @@
+     gtk_layer_init_for_window (GTK_WINDOW (m->swin));
+     gtk_layer_set_layer (GTK_WINDOW (m->swin), GTK_LAYER_SHELL_LAYER_TOP);
+     gtk_layer_set_monitor (GTK_WINDOW (m->swin), monitor);
+-    gtk_layer_set_exclusive_zone (GTK_WINDOW (m->swin), -1);
++    gtk_layer_set_exclusive_zone (GTK_WINDOW (m->swin), 0);
+     gtk_layer_set_anchor (GTK_WINDOW (m->swin), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+     gtk_layer_set_anchor (GTK_WINDOW (m->swin), GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+     gtk_layer_set_anchor (GTK_WINDOW (m->swin), GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+@@ -242,6 +242,8 @@
+     load_background (m, gtk_widget_get_window (m->swin));    // 40ms
+     gtk_widget_set_visible (m->title, m->hierarchic);
+     gtk_window_present (GTK_WINDOW (m->swin));
++    /* Open the keyboard only when the user selects Search. */
++    gtk_widget_grab_focus (m->stv);
+ 
+     // calculate the size
+     gtk_icon_view_get_cell_rect (GTK_ICON_VIEW (m->stv), path, NULL, &cell);
+@@ -267,7 +269,7 @@
+     gtk_scrolled_window_set_max_content_width (GTK_SCROLLED_WINDOW (m->scrw), w);
+     gtk_scrolled_window_set_min_content_width (GTK_SCROLLED_WINDOW (m->scrw), w);
+     gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (m->scrw), h);
+-    gtk_scrolled_window_set_min_content_height (GTK_SCROLLED_WINDOW (m->scrw), h);
++    gtk_scrolled_window_set_min_content_height (GTK_SCROLLED_WINDOW (m->scrw), 0);
+     g_object_unref (builder);
+ }
+ 
+@@ -520,9 +522,13 @@
+     return res;
+ }
+ 
+-static gboolean handle_clickaway (GtkWidget *, GdkEventButton *, gpointer user_data)
+-{
+-    NmenuPlugin *m = (NmenuPlugin *) user_data;
++static gboolean handle_clickaway (GtkWidget *, GdkEventButton *event, gpointer user_data)
++{
++    NmenuPlugin *m = (NmenuPlugin *) user_data;
++    /* Scroll controls are menu interactions, not clicks outside the menu. */
++    GtkWidget *target = gtk_get_event_widget ((GdkEvent *) event);
++    for (GtkWidget *widget = target; widget; widget = gtk_widget_get_parent (widget))
++        if (GTK_IS_RANGE (widget) || GTK_IS_ENTRY (widget)) return TRUE;
+     destroy_window (m);
+     return FALSE;
+ }

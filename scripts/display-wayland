@@ -55,8 +55,10 @@ def panel(preferred):
 
 def update_panel(preferred):
     active = outputs()
-    target = next((n for n in (preferred, 'SPI-1', 'HDMI-A-1')
-                   if n in active and active[n]['enabled']), None)
+    enabled = {name for name, output in active.items() if output['enabled']}
+    dual = {'SPI-1', 'HDMI-A-1'} <= enabled
+    target = 'HDMI-A-1' if dual else next(
+        (n for n in (preferred, 'SPI-1', 'HDMI-A-1') if n in enabled), None)
     if target is None:
         raise RuntimeError('No enabled display; panel configuration left unchanged')
     original = STATE / 'panel-original.ini'
@@ -69,16 +71,35 @@ def update_panel(preferred):
         config.add_section('panel')
     config['panel']['monitor'] = target
     config['panel']['layer'] = 'top'
+    config['panel']['position'] = 'top'
+    config['panel']['autohide'] = 'false'
     if target == 'SPI-1':
-        config['panel']['widgets_left'] = 'smenu spacing4 window-list'
-        config['panel']['widgets_right'] = 'volumepulse spacing2 clock'
+        # No growing task labels on the 480px screen: keep status reachable.
+        config['panel']['widgets_left'] = 'nmenu spacing4 launchers'
+        config['panel']['widgets_right'] = 'bluetooth spacing2 netman spacing2 volumepulse spacing2 squeek'
+    # wf-panel-pi supports one main panel and one dock in the same process.
+    # Use its dock as a compact second top bar, not a second singleton process.
+    config['dock'] = {
+        'monitor': 'SPI-1' if dual else target,
+        'position': 'top', 'layer': 'top', 'exclusive': 'true',
+        'offset': '0', 'autohide': 'false', 'icon_size': '32',
+        'widgets_left': 'nmenu spacing4 launchers' if dual else '',
+        'widgets_right': 'volumepulse spacing2 squeek' if dual else '',
+    }
+    # The cascading menu can exceed 320px without exposing its lower entries.
+    # Pi's icon menu has a scrollable viewport; configure-menu adapts its UI.
+    config['nmenu'] = {
+        'hierarchic': 'true', 'alpha_sort': 'true', 'show_tooltips': 'false',
+        'overlay_col': 'rgba(248,248,248,0.96)',
+        'overlay_text_col': 'rgb(24,32,40)',
+    }
     theme = BASE / 'labwc/themerc-override'
     original_theme = STATE / 'theme-original.txt'
     if not original_theme.exists():
         backup(theme)
         write(original_theme, theme.read_text() if theme.exists() else '')
     content = original_theme.read_text()
-    if target == 'SPI-1':
+    if 'SPI-1' in enabled:
         content += '\n# Tritone: larger stylus targets\nwindow.button.width: 36\nwindow.button.height: 36\nmenu.items.padding.y: 8\n'
     if not theme.exists() or theme.read_text() != content:
         backup(theme)
@@ -95,14 +116,16 @@ def update_panel(preferred):
         backup(PANEL)
         current = configparser.ConfigParser(interpolation=None)
         current.read(PANEL)
-        if current.get('panel', 'monitor', fallback='') != target:
+        if (current.get('panel', 'monitor', fallback='') != target
+                or current.get('dock', 'monitor', fallback='') != config['dock']['monitor']):
             # wf-panel-pi 1.43 may leave its layer unmapped if monitor and
             # widgets change in one reload. Move the empty bar first, then
             # populate it so init_widgets() shows it on the new monitor.
             moving = configparser.ConfigParser(interpolation=None)
             moving.read_string(content)
-            moving['panel']['widgets_left'] = ''
-            moving['panel']['widgets_right'] = ''
+            for section in ('panel', 'dock'):
+                moving[section]['widgets_left'] = ''
+                moving[section]['widgets_right'] = ''
             stage = io.StringIO()
             moving.write(stage, space_around_delimiters=False)
             write(PANEL, stage.getvalue(), atomic=False)
