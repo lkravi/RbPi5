@@ -78,6 +78,8 @@ On 3 December 2026, live testing on kernel 6.18.65+rpt-rpi-2712, labwc 0.20.2 an
 
 ## Legacy vendor build (not the current deployment)
 
+Vendor OS reference: [52Pi MEGA image folder](https://mega.nz/folder/6uR0SYLS#t4DJRQLX6F-Uv-i7jCaCKQ), linked from the KZ-0060 wiki. Its current contents are not verified; use the separately verified original-card backup for known recovery provenance.
+
 The old Bookworm path remains for recovery/reference. Put the vendor image named in `config/base.sha256` at the repository root and run `scripts/build "/path/to/vendor.img"` on ARM64 Linux. This produces `dist/tritone-pi5.img.xz` and uses the legacy `scripts/display` KMS-toggle/reboot behavior. Do not run that switcher on official Trixie. Git ignores base images, generated images and credentials. The GitHub workflow and Mac builder now use the official path instead.
 
 ## Event operations and releases

@@ -21,6 +21,8 @@ DRM card and input event numbers can change. During diagnosis SPI registered as 
 
 [52Pi KZ-0060 kit documentation](https://wiki.52pi.com/index.php?title=KZ-0060) describes the Raspberry Pi 5 case kit with a 3.5-inch 480×320 resistive touchscreen and active-cooler compatibility. It includes assembly illustrations and a link to the vendor-provided OS image. Added for future reference on 5 December 2026.
 
+Direct vendor OS download folder: [52Pi vendor images on MEGA](https://mega.nz/folder/6uR0SYLS#t4DJRQLX6F-Uv-i7jCaCKQ). This link is published on the KZ-0060 wiki and was supplied by the operator; folder contents and downloaded-image checksums have not been independently verified. It is not an input to the current official-image builder.
+
 The vendor page recommends its precompiled image. This project instead uses official Raspberry Pi OS Trixie with the DRM overlay, orientation, touch calibration and desktop fixes documented below. Treat the vendor OS/flashing instructions as historical recovery context; they do not replace this project's current build procedure or establish Trixie driver compatibility.
 
 ## Why the vendor switch script was unsuitable
