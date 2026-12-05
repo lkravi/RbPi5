@@ -67,6 +67,7 @@ Kanshi also has touchscreen-only and HDMI-only profiles. With only SPI connected
 
 ## Documentation and validation
 
+- [52Pi KZ-0060 vendor hardware reference](https://wiki.52pi.com/index.php?title=KZ-0060): kit specifications, assembly and vendor-image reference; see the touchscreen guide for this project’s official-Trixie setup.
 - [Touchscreen engineering guide](docs/touchscreen.md): official-image driver setup, calibration evidence and math, compositor behavior, panel and launcher issues, rebuild file map, diagnostics and recovery.
 - [Operator guide](docs/guide.txt): display controls, media workflow, X32, JACK, cloud sync and everyday commands.
 - `python3 -m unittest discover -s tests`: configuration, calibration, panel and rollback checks.

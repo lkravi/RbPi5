@@ -17,6 +17,12 @@ This records the live repair made on 3 December 2026 and the configuration now r
 
 DRM card and input event numbers can change. During diagnosis SPI registered as card2 and touch as event9; these numbers are **not** used by the installed mapping. The SPI mode's reported refresh was 0.007 Hz; preserve its native mode rather than inventing a custom refresh rate.
 
+## Vendor hardware reference
+
+[52Pi KZ-0060 kit documentation](https://wiki.52pi.com/index.php?title=KZ-0060) describes the Raspberry Pi 5 case kit with a 3.5-inch 480×320 resistive touchscreen and active-cooler compatibility. It includes assembly illustrations and a link to the vendor-provided OS image. Added for future reference on 5 December 2026.
+
+The vendor page recommends its precompiled image. This project instead uses official Raspberry Pi OS Trixie with the DRM overlay, orientation, touch calibration and desktop fixes documented below. Treat the vendor OS/flashing instructions as historical recovery context; they do not replace this project's current build procedure or establish Trixie driver compatibility.
+
 ## Why the vendor switch script was unsuitable
 
 The old `scripts/display` toggles `dtoverlay=vc4-kms-v3d` and reboots. The first official-image build deliberately omitted its display shortcuts to avoid applying that vendor-specific arrangement on Trixie. Consequently the official desktop initially lacked both the SPI setup and usable replacement shortcuts.
